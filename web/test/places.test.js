@@ -1,8 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HALAL_WORDS, TILE, filterPlaces, googleMapsUrl, pointAt, presentPlacesMap, project, tileUrl, unproject } from '../js/viewmodels/places.js';
+import { HALAL_WORDS, TILE, filterPlaces, halalPicks, toggleHalal, googleMapsUrl, pointAt, presentPlacesMap, project, tileUrl, unproject } from '../js/viewmodels/places.js';
 
 const close = (a, b, d = 1e-6) => Math.abs(a - b) < d;
+
+test('places: more than one halal status can be picked at once', () => {
+  const places = ['certified', 'muslimFriendly', 'porkFree', 'unknown'].map((halal) => ({ name: halal, halal, price: '$' }));
+  assert.deepEqual(filterPlaces(places, { halal: ['certified', 'muslimFriendly'] }).map((p) => p.name), ['certified', 'muslimFriendly']);
+  assert.equal(filterPlaces(places, { halal: [] }).length, 4);                    // none picked: all
+  assert.deepEqual(toggleHalal(['certified'], 'muslimFriendly'), ['certified', 'muslimFriendly']);
+  assert.deepEqual(toggleHalal(['certified', 'muslimFriendly'], 'certified'), ['muslimFriendly']);
+  assert.deepEqual(toggleHalal(['certified'], 'nonsense'), ['certified']);
+  assert.deepEqual(halalPicks('certified,muslimFriendly'), ['certified', 'muslimFriendly']);   // as kept in the browser
+  assert.deepEqual(halalPicks('all'), []);
+  assert.deepEqual(halalPicks(null), []);
+});
 
 test('places map: points become tile pixels the way OpenStreetMap tiles do', () => {
   assert.deepEqual(project(0, 0, 0), { x: 128, y: 128 });               // the middle of the one world tile

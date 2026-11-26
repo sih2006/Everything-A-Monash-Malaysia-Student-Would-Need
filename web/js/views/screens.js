@@ -381,6 +381,47 @@ function currencyCards(state) {
     </section>`;
 }
 
+// The year so far: money in and out, without the categories left out (such as tuition) and without what friends paid back.
+function yearCard(b) {
+  const y = b.year;
+  if (!y || !y.last) return '';
+  const row = (text, amount, cls = '') => `<li class="${cls}"><span>${text}</span><span class="end">${amount}</span></li>`;
+  const leftOutWords = y.leftOut.map((c) => esc(c.category)).join(' and ');
+  return `
+    <section class="card year-money">
+      <div class="card-head"><h2>${esc(y.year)} so far</h2>${chip({ text: `1 Jan to ${dayText(y.last)}`, tone: '' })}</div>
+      <div class="grid stats">
+        <div><div class="label">Money in</div><div class="big">${rm(y.in.total)}</div></div>
+        <div><div class="label">Money out</div><div class="big">${rm(y.out.total)}</div></div>
+        <div><div class="label">${y.left < 0 ? 'Short by' : 'Left over'}</div><div class="big">${rm(Math.abs(y.left))}</div></div>
+      </div>
+      <div class="grid wide">
+        <div>
+          <h3>In</h3>
+          <ul class="list">
+            ${y.in.sources.map((s) => row(esc(s.source), rm(s.amount))).join('')}
+            ${y.leftOutTotal ? row(`Minus the part that paid ${leftOutWords}`, `−${rm(y.leftOutTotal)}`, 'dim') : ''}
+            ${row('<strong>Money in</strong>', `<strong>${rm(y.in.total)}</strong>`)}
+          </ul>
+        </div>
+        <div>
+          <h3>Out</h3>
+          <ul class="list">
+            ${y.out.fixed.map((c) => row(`${esc(c.category)} <span class="dim">(essential)</span>`, rm(c.amount))).join('')}
+            ${row('Day-to-day spending', rm(y.out.everyday))}
+            ${y.paidBack ? row('Minus what friends paid back', `−${rm(y.paidBack)}`, 'dim') : ''}
+            ${row('<strong>Money out</strong>', `<strong>${rm(y.out.total)}</strong>`)}
+          </ul>
+          ${y.paidBack ? `<p class="note">Your own day-to-day spending: <strong>${rm(y.out.ownEveryday)}</strong>.</p>` : ''}
+        </div>
+      </div>
+      <p class="note">Moves between your own accounts are not counted. ${y.leftOutTotal ? `${leftOutWords} (${rm(y.leftOutTotal)}) is left out of both sides, because the money sent for it went straight out again. ` : ''}Money in noted "Paid back" is taken off both sides: it was your money coming back.</p>
+      ${fold('leave-out', 'Leave a category out of the year', `
+        <p class="note">For example tuition paid with money sent only for it.</p>
+        <ul class="list">${b.categories.map((c) => { const out = y.leaveOut.includes(c.name); return `<li><span>${esc(c.name)}</span><span class="end"><button type="button" class="link" data-action="setLeaveOut" data-category="${esc(c.name)}" data-leave="${!out}" aria-pressed="${out}">${out ? 'Left out' : 'Leave out'}</button></span></li>`; }).join('')}</ul>`)}
+    </section>`;
+}
+
 // Overview: one short row per account. Picking a row opens that account on its own tab.
 function overviewTab(b, state) {
   const accounts = b.money.accounts;
@@ -394,6 +435,7 @@ function overviewTab(b, state) {
       </ul>
       <p class="note">Pick an account to see its history and change it.</p>
     </section>` : ''}
+    ${yearCard(b)}
     <section class="grid stats" aria-label="This month">
       <div class="card"><div class="label">Money in, ${esc(b.monthName)}</div><div class="big">${rm(b.income?.total ?? 0)}</div></div>
       <div class="card"><div class="label">Spent</div><div class="big">${rm(b.spent)}</div>${b.hasLimit ? `<p class="note">${Math.round(b.spentPercent)}% of your limit</p>` : ''}</div>
@@ -516,6 +558,25 @@ function couldCut(r, words) {
     </section>`;
 }
 
+// Where the money adds up: each shop with every outlet and name the bank used put together, biggest first.
+function brandCard(r, words) {
+  if (!r?.brands?.length) return '';
+  return `
+    <section class="card brands month-table">
+      <div class="card-head"><h2>Where it adds up</h2>${chip({ text: words, tone: '' })}</div>
+      <p class="note">Every payment outside your essential categories in ${esc(words)}, put together by shop: each outlet and each way the bank writes the name counts as one shop. Exact totals.</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Spending by shop">
+        <table>
+          <thead><tr><th scope="col">Shop</th><th scope="col">Payments</th><th scope="col">Spent</th></tr></thead>
+          <tbody>${r.brands.map((s) => `
+            <tr><th scope="row"><strong>${esc(s.brand)}</strong> <span class="dim">· ${esc(s.category)}</span></th><td>${num(s.count)}</td><td><strong>${rm(s.total)}</strong></td></tr>
+            ${s.names.slice(0, 4).map((n) => `<tr class="sub"><th scope="row"><span class="dim">↳ ${esc(n.what)}</span></th><td>${num(n.count)}</td><td>${rm(n.total)}</td></tr>`).join('')}`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </section>`;
+}
+
 function adviceCard(advice, { save = 'saveAdvice', clear = 'clearAdvice', id = 'advice-edit', later = 'Later the AI helper will write this from your own numbers.' } = {}) {
   return `
     <section class="card advice">
@@ -590,6 +651,8 @@ function lookingBack(b, state) {
     </section>
 
     ${spendingMapCard(r, words)}
+
+    ${brandCard(r, words)}
 
     <section class="grid wide">
       ${couldCut(r, words)}
@@ -969,8 +1032,9 @@ function foodPlaces(f, state) {
   const hidden = d.places.filter((p) => p.hidden);
   const selected = d.places.find((p) => p.name === filters.selected) ?? null;
   const moving = d.places.find((p) => p.name === filters.moving) ?? null;
+  const pressed = (key, id) => (key === 'halal' ? (id === 'all' ? filters.halal.length === 0 : filters.halal.includes(id)) : filters[key] === id);
   const seg = (key, list, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([id, text]) =>
-    `<button type="button" data-action="setPlaceFilter" data-key="${key}" data-value="${esc(id)}" aria-pressed="${filters[key] === id}">${esc(text)}</button>`).join('')}</div>`;
+    `<button type="button" data-action="setPlaceFilter" data-key="${key}" data-value="${esc(id)}" aria-pressed="${pressed(key, id)}">${esc(text)}</button>`).join('')}</div>`;
   const halalChip = (p) => chip({ text: HALAL_WORDS[p.halal].text, tone: HALAL_WORDS[p.halal].tone });
   const open = (p, text = esc(p.name)) => `<button type="button" class="link" data-action="selectPlace" data-name="${esc(p.name)}">${text}</button>`;
   const pos = (pt) => `left:${pt.x.toFixed(3)}%;top:${pt.y.toFixed(3)}%`;
@@ -982,6 +1046,7 @@ function foodPlaces(f, state) {
       <p class="note">${d.centre.isHome ? 'The square is centred on your home' : `No home set yet, so the square is centred on ${esc(d.area.name)}`}. It reaches ${esc(d.edge.name)} in each direction, about ${(Math.round(d.halfKm * 10) / 10).toFixed(1)} km. For now only ${esc(d.area.name)} is filled in. The list was last checked on ${dayText(d.checked)}.</p>
       ${seg('view', PLACE_VIEWS, 'Map view')}
       ${seg('halal', HALAL_FILTERS, 'Halal status')}
+      <p class="note">Pick more than one halal status to see them together. All clears them.</p>
       ${seg('price', PRICE_FILTERS, 'Price')}
       ${moving ? `<p class="note warn place-moving">Press the map where <strong>${esc(moving.name)}</strong> is. <button type="button" class="link" data-action="setPlaceFilter" data-key="moving" data-value="">Cancel</button></p>` : ''}
       <div class="place-map${moving ? ' moving' : ''}" style="aspect-ratio:${map.aspect}" role="img" aria-label="Map of food places. The same places are in the lists below."

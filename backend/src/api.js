@@ -7,7 +7,7 @@
 import { timingSafeEqual } from 'node:crypto';
 
 import { inTransaction } from './db.js';
-import { ACCOUNT_KINDS, WORKOUT_KINDS, accountSummary, addDays, incomeSummary, monthlySpending, spendingSpans, budgetSummary, foodPeriods, foodPlaces, foodSummary, suggestRegulars, suggestMeals, targetsFromGoal, ACTIVITY, FOOD_PRIORITIES, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange } from './domain.js';
+import { ACCOUNT_KINDS, WORKOUT_KINDS, accountSummary, addDays, incomeSummary, monthlySpending, spendingSpans, budgetSummary, foodPeriods, foodPlaces, foodSummary, suggestRegulars, suggestMeals, yearMoney, targetsFromGoal, ACTIVITY, FOOD_PRIORITIES, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange } from './domain.js';
 import { EngineMissing } from './engine.js';
 import { HttpError, check, createRouter, readJson, sendJson, sendStatic } from './http.js';
 import { lifeTree } from './life.js';
@@ -244,7 +244,9 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       regulars: store.getSetting('budget.regulars', []),
       suggestedRegulars: suggestRegulars(store.listTransactions(addDays(today(), -90), today()), store.getSetting('budget.regulars', [])),
       // Balances are always as they are now, whichever month is being looked at.
-      money: accountSummary(store.listAccounts(), moves)
+      money: accountSummary(store.listAccounts(), moves),
+      // Money in and out for the calendar year of the month shown, with the categories the user leaves out.
+      year: yearMoney({ year: month.slice(0, 4), categories: store.listCategories(), transactions: upToMonth.filter((t) => t.date >= `${month.slice(0, 4)}-01-01`), moves: moves.filter((m) => m.date <= to), leaveOut: store.getSetting('budget.leaveOut', []) })
     };
   }
   const budgetNow = () => budgetFor(today().slice(0, 7));
@@ -298,6 +300,16 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
     const other = fields.name ? store.getCategoryByName(fields.name) : null;
     if (other && other.id !== check.id(params.id)) throw new HttpError(409, 'exists', `There is already a category called ${fields.name}.`, 'name');
     if (Object.keys(fields).length && !store.updateCategory(check.id(params.id), fields)) throw new HttpError(404, 'not_found', 'That category does not exist.');
+    return budgetFor(today().slice(0, 7));
+  });
+
+  // Categories left out of the year's money in and out, such as tuition paid with money sent for it. Kept by name.
+  route('PUT', '/api/budget/leave-out', ({ body }) => {
+    const category = store.getCategoryByName(check.text(body.category, 'category', { max: 30 }));
+    if (!category) throw new HttpError(400, 'invalid', 'Pick one of your categories.', 'category');
+    if (typeof body.leaveOut !== 'boolean') throw new HttpError(400, 'invalid', 'leaveOut must be true or false.', 'leaveOut');
+    const list = store.getSetting('budget.leaveOut', []).filter((n) => n.toLowerCase() !== category.name.toLowerCase());
+    store.setSetting('budget.leaveOut', body.leaveOut ? [...list, category.name] : list);
     return budgetFor(today().slice(0, 7));
   });
 
@@ -810,6 +822,7 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       };
     }
     if (s['budget.limit'] !== undefined) settings['budget.limit'] = maybe(s['budget.limit'], 'limit', { min: 0, max: 1e7 });
+    if (Array.isArray(s['budget.leaveOut'])) settings['budget.leaveOut'] = s['budget.leaveOut'].slice(0, 30).map((n) => check.text(n, 'leaveOut', { max: 30 }));
     if (s['food.targets']) {
       settings['food.targets'] = {
         kcal: check.number(s['food.targets'].kcal, 'targetKcal', { min: 0, max: 10000 }),

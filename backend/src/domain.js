@@ -143,7 +143,86 @@ export function reducibleSpending({ categories, transactions, months }) {
       .sort((a, b) => b.amount - a.amount),
     top: [...byPlace.values()].sort((a, b) => b.total - a.total).slice(0, 8)
       .map((p) => ({ ...p, average: round2(p.total / p.count), perMonth: round2(p.total / months) })),
+    brands: brandSpending(cuttable.map((t) => ({ ...t, category: name.get(t.categoryId) ?? 'Other' }))),
     essential: categories.filter((c) => c.essential).map((c) => c.name)
+  };
+}
+
+// The bank writes one shop many ways ("Burger King Sunway", "Burger King Wp Mits", "Grab-Ec", "Grab food").
+// Big chains are matched by these words; any other name is cut at its first "-", "*" or "(" ("Jaya Grocer-Sunway").
+const BRANDS = [
+  ['Grab', /^grab\b/i], ['ShopeeFood', /^shopee\s*food/i], ['Shopee', /^shopee/i], ['Burger King', /burger king/i],
+  ["McDonald's", /mcdonald/i], ['KK Mart', /^kk (super )?mart/i], ['Jaya Grocer', /jaya grocer/i], ['Village Grocer', /village grocer/i],
+  ['FamilyMart', /family\s*mart/i], ['Subway', /subwa/i], ['Anthropic (Claude)', /anthropic/i], ['Guardian', /guardian/i],
+  ['Watsons', /watsons/i], ['Starbucks', /starbucks/i], ['7-Eleven', /7-?eleven/i], ['99 Speedmart', /99 ?speed/i], ['MR DIY', /mr\.? ?diy/i]
+];
+export function brandOf(what) {
+  const known = BRANDS.find(([, re]) => re.test(what));
+  return known ? known[0] : what.split(/\s*[-*(]/)[0].trim() || what;
+}
+
+// Spending added up by shop, whatever the bank called each outlet. Each shop lists the names it was paid under
+// when there is more than one, so "Grab" shows its rides and its food apart. Biggest first.
+export function brandSpending(transactions, shown = 15) {
+  const brands = new Map();
+  for (const t of transactions) {
+    const brand = brandOf(t.what), key = brand.toLowerCase();
+    const b = brands.get(key) ?? { brand, total: 0, count: 0, names: new Map(), categories: new Map() };
+    b.total = round2(b.total + t.amount);
+    b.count += 1;
+    const n = b.names.get(t.what) ?? { what: t.what, total: 0, count: 0 };
+    n.total = round2(n.total + t.amount);
+    n.count += 1;
+    b.names.set(t.what, n);
+    b.categories.set(t.category, (b.categories.get(t.category) ?? 0) + t.amount);
+    brands.set(key, b);
+  }
+  return [...brands.values()].sort((a, b) => b.total - a.total).slice(0, shown).map((b) => ({
+    brand: b.brand, total: b.total, count: b.count,
+    category: [...b.categories].sort((x, y) => y[1] - x[1])[0][0],
+    names: b.names.size > 1 ? [...b.names.values()].sort((x, y) => y.total - x.total) : []
+  }));
+}
+
+// Money in and out over a calendar year, from 1 January to the last day with a record.
+// `leaveOut` names categories (such as tuition) that are left out of both sides: what was spent on them is taken
+// off the money out, and the same amount off the money in, because the money that came in for them went straight out.
+// Money friends paid back (an "in" whose note starts "Paid back") is taken off both sides too: it was your money
+// coming back for their share, not money you got or spent. Moves between your own accounts never count.
+export const PAID_BACK = /^paid back\b/i;
+export function yearMoney({ year, categories, transactions, moves, leaveOut = [] }) {
+  const from = `${year}-01-01`, to = `${year}-12-31`;
+  const inYear = (d) => d >= from && d <= to;
+  const sum = (list) => round2(list.reduce((s, x) => s + x.amount, 0));
+  const ins = moves.filter((m) => m.kind === 'in' && !m.transfer && inYear(m.date));
+  const spent = transactions.filter((t) => inYear(t.date));
+  const left = new Set(leaveOut.map((n) => n.toLowerCase()));
+  const isLeft = (t) => left.has(t.category.toLowerCase());
+  const essential = new Set(categories.filter((c) => c.essential).map((c) => c.name));
+  const byCategory = (list) => {
+    const m = new Map();
+    for (const t of list) m.set(t.category, round2((m.get(t.category) ?? 0) + t.amount));
+    return [...m].map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount);
+  };
+  const sources = new Map();
+  for (const m of ins.filter((x) => !PAID_BACK.test(x.note ?? ''))) {
+    const source = m.note || 'Money in';
+    sources.set(source, round2((sources.get(source) ?? 0) + m.amount));
+  }
+  const paidBack = sum(ins.filter((m) => PAID_BACK.test(m.note ?? '')));
+  const leftOut = byCategory(spent.filter(isLeft));
+  const leftOutTotal = sum(leftOut);
+  const fixed = byCategory(spent.filter((t) => !isLeft(t) && essential.has(t.category)));
+  const everyday = sum(spent.filter((t) => !isLeft(t) && !essential.has(t.category)));
+  const moneyIn = round2(sum([...sources].map(([, amount]) => ({ amount }))) - leftOutTotal);
+  const moneyOut = round2(sum(fixed) + everyday - paidBack);
+  const last = [...spent.map((t) => t.date), ...ins.map((m) => m.date)].sort().at(-1) ?? null;
+  return {
+    year, from, last,
+    in: { total: moneyIn, sources: [...sources].map(([source, amount]) => ({ source, amount })).sort((a, b) => b.amount - a.amount) },
+    out: { total: moneyOut, fixed, everyday, ownEveryday: round2(everyday - paidBack) },
+    leaveOut, leftOut, leftOutTotal, paidBack,
+    left: round2(moneyIn - moneyOut)
   };
 }
 

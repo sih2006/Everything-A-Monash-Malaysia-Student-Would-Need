@@ -224,6 +224,10 @@ h3.label { margin-top: var(--s2); }
 .month-table th, .month-table td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 .month-table th[scope="row"], .month-table thead th:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); }
 .month-table tfoot th, .month-table tfoot td { border-top: 2px solid var(--line); border-bottom: 0; }
+.brands tr.sub th, .brands tr.sub td { font-size: .88rem; padding-top: 2px; padding-bottom: 2px; border-bottom-style: dashed; }
+.brands tr.sub th { padding-left: 22px; }
+.year-money h3 { margin: var(--s4) 0 var(--s2); }
+.year-money .list li.dim { color: var(--muted); }
 
 /* ----- Other currencies ----- */
 select.tool.currency { max-width: 4.6rem; }

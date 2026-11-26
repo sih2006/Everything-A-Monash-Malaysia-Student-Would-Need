@@ -25,6 +25,11 @@ export const PRICE_WORDS = { $: 'under RM 15 a person', $$: 'RM 15 to 35 a perso
 const ZOOM = { area: 14, close: 18 };
 
 export const isOneOf = (list, value) => list.some(([id]) => id === value);
+// The halal filter can pick several statuses (for example Halal certified and Muslim-friendly). An empty list means all.
+// `saved` may be a list, or the text kept in the browser: 'certified,muslimFriendly', or an old single value such as 'all'.
+export const halalPicks = (saved) => (Array.isArray(saved) ? saved : String(saved ?? '').split(',')).filter((v) => v !== 'all' && isOneOf(HALAL_FILTERS, v));
+export const toggleHalal = (picks, value) => (!isOneOf(HALAL_FILTERS, value) || value === 'all' ? picks
+  : picks.includes(value) ? picks.filter((v) => v !== value) : [...picks, value]);
 export const tileUrl = (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
 // The place's own page on Google Maps, found by its name and area. No key is needed for a search link.
 export const googleMapsUrl = (p) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name}, ${p.area}`)}`;
@@ -42,8 +47,9 @@ export function unproject(x, y, z) {
 }
 
 // Places to show: open, not hidden, and passing the filters.
-export function filterPlaces(places, { halal = 'all', price = 'all' } = {}) {
-  return places.filter((p) => !p.closed && !p.hidden && (halal === 'all' || p.halal === halal) && (price === 'all' || p.price === price));
+export function filterPlaces(places, { halal = [], price = 'all' } = {}) {
+  const picks = halalPicks(halal);
+  return places.filter((p) => !p.closed && !p.hidden && (picks.length === 0 || picks.includes(p.halal)) && (price === 'all' || p.price === price));
 }
 
 // Everything needed to draw the map, in percent of the window so it scales with the screen.

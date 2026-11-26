@@ -9,7 +9,7 @@
 
 import { DEFAULT_SPAN, isSpan } from './expenses.js';
 import { isFoodTab } from './food.js';
-import { HALAL_FILTERS, PLACE_VIEWS, PRICE_FILTERS, isOneOf } from './places.js';
+import { PLACE_VIEWS, PRICE_FILTERS, halalPicks, isOneOf, toggleHalal } from './places.js';
 
 // The currencies amounts can be shown in. Ringgit first: it is what everything is stored and typed in.
 export const SHOW_IN = ['MYR', 'USD', 'OMR', 'CZK', 'CAD', 'IDR'];
@@ -66,7 +66,7 @@ export function createAppViewModel({ api, storage, onChange = () => {} }) {
     // The Places map: which view, and the halal and price filters.
     places: {
       view: isOneOf(PLACE_VIEWS, storage.get('placeView')) ? storage.get('placeView') : 'area',
-      halal: isOneOf(HALAL_FILTERS, storage.get('placeHalal')) ? storage.get('placeHalal') : 'all',
+      halal: halalPicks(storage.get('placeHalal')),   // the halal statuses picked; none picked means all
       price: isOneOf(PRICE_FILTERS, storage.get('placePrice')) ? storage.get('placePrice') : 'all',
       selected: null,       // the place opened from its pin or its name
       moving: null          // the place waiting for a press on the map to set its spot
@@ -397,6 +397,7 @@ export function createAppViewModel({ api, storage, onChange = () => {} }) {
     },
     removeRegular: (id) => act('budget', () => api.removeRegular(id), 'Regular expense removed.'),
     // Essential spending (rent, fees) is never listed as something you could cut.
+    setLeaveOut: (category, leaveOut) => act('budget', () => api.setLeaveOut(category, leaveOut), leaveOut ? `${category} is left out of the year.` : `${category} counts in the year again.`),
     setEssential: (id, essential) => act('budget', () => api.updateCategory(id, { essential }), essential ? 'Marked as essential.' : 'No longer essential.'),
     saveAdvice: (text) => act('budget', () => {
       if (!String(text ?? '').trim()) throw new ApiError(400, 'invalid', 'Write some advice first, or remove it.');
@@ -447,7 +448,13 @@ export function createAppViewModel({ api, storage, onChange = () => {} }) {
         changed();
         return;
       }
-      const lists = { view: PLACE_VIEWS, halal: HALAL_FILTERS, price: PRICE_FILTERS };
+      if (key === 'halal') {             // more than one status can be picked; "all" clears them
+        state.places.halal = value === 'all' ? [] : toggleHalal(state.places.halal, value);
+        storage.set('placeHalal', state.places.halal.join(','));
+        changed();
+        return;
+      }
+      const lists = { view: PLACE_VIEWS, price: PRICE_FILTERS };
       if (!lists[key] || !isOneOf(lists[key], value)) return;
       state.places[key] = value;
       storage.set(`place${key[0].toUpperCase()}${key.slice(1)}`, value);

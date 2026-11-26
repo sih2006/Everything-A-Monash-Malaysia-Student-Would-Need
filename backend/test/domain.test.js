@@ -5,8 +5,55 @@ import { test } from 'node:test';
 import { EQUIPMENT, MAX_MINUTES, MEAL_TIMES, RECIPES } from '../src/recipes.js';
 
 import { AREAS, BASES, CHECKED, HALAL_STATUS, PLACES, PRICES } from '../src/places.js';
-import { distanceKm, foodPlaces } from '../src/domain.js';
+import { brandOf, brandSpending, distanceKm, foodPlaces, yearMoney } from '../src/domain.js';
 import { accountSummary, addDays, budgetSummary, foodPeriods, suggestRegulars, suggestMeals, targetsFromGoal, incomeSummary, monthlySpending, monthsBetween, reducibleSpending, spendingSpans, foodSummary, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange, weightTrend } from '../src/domain.js';
+
+// ---------- shops and the year ----------
+
+test('one shop written many ways by the bank is one shop', () => {
+  assert.equal(brandOf('Burger King Sunway'), 'Burger King');
+  assert.equal(brandOf('Burger King Wp Mits'), 'Burger King');
+  assert.equal(brandOf('Grab-Ec'), 'Grab');
+  assert.equal(brandOf('Grab food'), 'Grab');
+  assert.equal(brandOf('ShopeeFood MY'), 'ShopeeFood');                 // food delivery is not the shop
+  assert.equal(brandOf('Shopee MY Marketpla'), 'Shopee');
+  assert.equal(brandOf('Kk Super Mart - Geo'), 'KK Mart');
+  assert.equal(brandOf('Corner Cafe-Town'), 'Corner Cafe');             // any other name: cut at "-"
+  assert.equal(brandOf('Corner Cafe'), 'Corner Cafe');
+});
+
+test('spending by shop adds up exactly, and lists the names when there are several', () => {
+  const t = (what, amount, category = 'Eating out') => ({ what, amount, category });
+  const shops = brandSpending([t('Burger King Town', 9.9), t('Burger King', 15.1), t('Burger King Town', 10), t('Grab-Ec', 20), t('Grab ride', 7, 'Transport'), t('Grab ride', 8, 'Transport'), t('Corner Cafe', 3)]);
+  assert.deepEqual(shops.map((s) => [s.brand, s.count, s.total]), [['Burger King', 3, 35], ['Grab', 3, 35], ['Corner Cafe', 1, 3]]);
+  assert.deepEqual(shops[0].names.map((n) => [n.what, n.count, n.total]), [['Burger King Town', 2, 19.9], ['Burger King', 1, 15.1]]);
+  assert.equal(shops[1].category, 'Eating out');                       // the category with the most money
+  assert.deepEqual(shops[2].names, []);                                // one name: nothing to split
+  assert.equal(brandSpending(Array.from({ length: 20 }, (_, i) => t(`Shop ${i}`, i + 1)), 15).length, 15);
+});
+
+test('the year: left-out categories and money paid back come off both sides', () => {
+  const categories = [{ id: 1, name: 'Fees', essential: true }, { id: 2, name: 'Rent', essential: true }, { id: 3, name: 'Food', essential: false }];
+  const t = (category, amount, date = '2026-03-01') => ({ category, amount, date, what: 'x' });
+  const m = (amount, note, date = '2026-02-01', more = {}) => ({ kind: 'in', amount, note, date, transfer: false, ...more });
+  const y = yearMoney({
+    year: '2026', categories, leaveOut: ['fees'],
+    transactions: [t('Fees', 1000), t('Rent', 300), t('Rent', 300), t('Food', 120), t('Food', 50, '2025-12-31')],
+    moves: [m(1500, 'Money from home'), m(200, 'Money from home'), m(40, 'Paid back: A friend'), m(10, 'Refund'),
+      m(99, 'From Bank', '2026-02-02', { transfer: true }), m(7, 'Money from home', '2025-12-30'), { kind: 'out', amount: 5, note: '', date: '2026-02-01' }]
+  });
+  assert.deepEqual(y.in.sources, [{ source: 'Money from home', amount: 1700 }, { source: 'Refund', amount: 10 }]);
+  assert.equal(y.leftOutTotal, 1000);
+  assert.equal(y.in.total, 710);                                       // 1710 in, minus the 1000 that paid the fees
+  assert.deepEqual(y.out.fixed, [{ category: 'Rent', amount: 600 }]);
+  assert.equal(y.out.everyday, 120);
+  assert.equal(y.paidBack, 40);
+  assert.equal(y.out.ownEveryday, 80);
+  assert.equal(y.out.total, 680);
+  assert.equal(y.left, 30);
+  assert.equal(y.last, '2026-03-01');
+  assert.equal(yearMoney({ year: '2026', categories, transactions: [], moves: [] }).last, null);
+});
 
 // ---------- dates ----------
 

@@ -120,7 +120,9 @@ Version 0.3 (money):
 | BUD-22, BUD-23 Other currencies | `currency.test.js` (backend) ×4 with a fake rate service; `currency.test.js` (web) ×5 | Pass, and checked in a browser with live rates |
 | NUT-08 to NUT-14 Food (v0.5) | rule "food periods", "what to eat" ×2, "the recipes are quick home cooking"; API "common meals", "the kitchen is saved", "a photo or label is read"; export "advice, the kitchen and rates survive"; `food.test.js` ×4; view-model "the kitchen form becomes two lists" | Pass; the picture reader only with a fake AI service |
 | NUT-15, NUT-16 Preferences and targets from a goal | rule "preferences", "priority", "targets from a weight goal"; API "preferences hide disliked foods"; export round trip; view-model "preferences" | Pass |
+| NUT-21 Several halal statuses at once | view-model "places: more than one halal status can be picked" | Pass |
 | NUT-17 to NUT-20 Food places map | rule "places: the square reaches the edge point", "places data"; API "food places"; export round trip; API "a place can be moved, hidden and put back"; view-model "places map" (tiles, square, filters, pins, own spots, a press on the map, Google Maps link) | Pass |
+| BUD-25, BUD-26 The year so far, where it adds up | rule "one shop written many ways", "spending by shop", "the year: left-out categories and money paid back"; API "a category can be left out of the year"; export round trip | Pass, and checked against the owner's records by hand |
 | BUD-24 Regular expenses | rule "regular expenses"; API "regular expenses: saved, checked, suggested"; export round trip; view-model "a regular expense is one press" | Pass |
  view-model "hide numbers is remembered", "starts on if either old switch was on", "masks every RM amount" | Pass |
 

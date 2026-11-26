@@ -287,6 +287,33 @@ describe('budget', () => {
   });
 });
 
+describe('the year so far', () => {
+  let app;
+  before(async () => { app = await start(); });
+  after(() => app.close());
+
+  test('a category can be left out of the year, and money paid back comes off both sides', async () => {
+    await app.call('POST', '/api/budget/categories', { name: 'Fees', essential: true });
+    await app.call('POST', '/api/budget/categories', { name: 'Food' });
+    const bank = (await app.call('POST', '/api/accounts', { name: 'Bank' })).body.money.accounts[0].id;
+    await app.call('POST', `/api/accounts/${bank}/income`, { amount: 1000, date: '2026-02-01', note: 'Money from home' });
+    await app.call('POST', `/api/accounts/${bank}/income`, { amount: 20, date: '2026-03-01', note: 'Paid back: A friend' });
+    await app.call('POST', '/api/transactions', { what: 'Uni fees', amount: 800, category: 'Fees', date: '2026-02-02' });
+    await app.call('POST', '/api/transactions', { what: 'Burger King Town', amount: 30, category: 'Food', date: '2026-11-02' });
+    await app.call('POST', '/api/transactions', { what: 'Burger King', amount: 10, category: 'Food', date: '2026-11-03' });
+    let b = (await app.call('GET', '/api/budget')).body;
+    assert.deepEqual([b.year.in.total, b.year.out.total, b.year.paidBack], [1000, 820, 20]);
+    assert.deepEqual(b.reducible.brands.map((s) => [s.brand, s.count, s.total]), [['Burger King', 2, 40]]);
+    b = (await app.call('PUT', '/api/budget/leave-out', { category: 'fees', leaveOut: true })).body;
+    assert.deepEqual(b.year.leaveOut, ['Fees']);
+    assert.deepEqual([b.year.in.total, b.year.out.total, b.year.left], [200, 20, 180]);
+    b = (await app.call('PUT', '/api/budget/leave-out', { category: 'Fees', leaveOut: false })).body;
+    assert.deepEqual(b.year.leaveOut, []);
+    assert.equal((await app.call('PUT', '/api/budget/leave-out', { category: 'Nope', leaveOut: true })).status, 400);
+    assert.equal((await app.call('PUT', '/api/budget/leave-out', { category: 'Fees', leaveOut: 'yes' })).status, 400);
+  });
+});
+
 describe('money accounts', () => {
   let app;
   before(async () => { app = await start(); });
