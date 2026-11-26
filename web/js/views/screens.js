@@ -9,6 +9,7 @@ import { presentSpendingMap } from '../viewmodels/spendingMap.js';
 import { DEFAULT_SPAN, EXPENSE_SPANS, presentMonthlyTable, spanWords } from '../viewmodels/expenses.js';
 import { convertAll, presentRates } from '../viewmodels/currency.js';
 import { FOOD_TABS, MEAL_TIMES, groupPresets, mealForHour, presentFoodPeriods, recipesFor } from '../viewmodels/food.js';
+import { BASIS_WORDS, HALAL_FILTERS, HALAL_WORDS, PLACE_VIEWS, PRICE_FILTERS, PRICE_WORDS, filterPlaces, presentPlacesMap } from '../viewmodels/places.js';
 import { ICON, artSpace, bar, chip, columns, emptyCard, field, fold, mood, pageHead, periodNav, select, trendChart, weightChart } from './parts.js';
 
 const MEALS = [['Breakfast', 'Breakfast'], ['Lunch', 'Lunch'], ['Dinner', 'Dinner'], ['Snack', 'Snack']];
@@ -957,7 +958,79 @@ function foodKitchen(f) {
 }
 
 // Which tabs exist, and what each one shows.
-const FOOD_TAB_VIEWS = { today: foodToday, progress: foodProgress, eat: foodEat, kitchen: foodKitchen };
+// Places: food places on a map around home, split by halal status and price, with the visits found in your payments.
+function foodPlaces(f, state) {
+  const d = f.places;
+  if (!d) return emptyCard('Places', 'The places list did not load. Reload the page.');
+  const filters = state.places;
+  const map = presentPlacesMap(d, filters);
+  const shown = filterPlaces(d.places, filters);
+  const seg = (key, list, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([id, text]) =>
+    `<button type="button" data-action="setPlaceFilter" data-key="${key}" data-value="${esc(id)}" aria-pressed="${filters[key] === id}">${esc(text)}</button>`).join('')}</div>`;
+  const halalChip = (p) => chip({ text: HALAL_WORDS[p.halal].text, tone: p.halal === 'certified' ? 'good' : p.halal === 'notHalal' ? 'warn' : '' });
+  const pos = (pt) => `left:${pt.x.toFixed(3)}%;top:${pt.y.toFixed(3)}%`;
+  const visited = d.places.filter((p) => p.visits > 0);
+  return `
+    <section class="card places-card">
+      <div class="card-head"><h2>Food places</h2>${chip({ text: `${map.count} shown`, tone: '' })}</div>
+      <p class="note">${d.centre.isHome ? 'The square is centred on your home' : `No home set yet, so the square is centred on ${esc(d.area.name)}`}. It reaches ${esc(d.edge.name)} in each direction, about ${(Math.round(d.halfKm * 10) / 10).toFixed(1)} km. For now only ${esc(d.area.name)} is filled in.</p>
+      ${seg('view', PLACE_VIEWS, 'Map view')}
+      ${seg('halal', HALAL_FILTERS, 'Halal status')}
+      ${seg('price', PRICE_FILTERS, 'Price')}
+      <div class="place-map" style="aspect-ratio:${map.aspect}" role="img" aria-label="Map of food places. The same places are in the lists below.">
+        ${map.tiles.map((t) => `<img class="pm-tile" src="${t.url}" alt="" loading="lazy" referrerpolicy="origin" style="left:${t.x.toFixed(3)}%;top:${t.y.toFixed(3)}%;width:${t.w.toFixed(3)}%;height:${t.h.toFixed(3)}%">`).join('')}
+        ${map.square ? `<div class="pm-square" style="left:${map.square.x.toFixed(3)}%;top:${map.square.y.toFixed(3)}%;width:${map.square.w.toFixed(3)}%;height:${map.square.h.toFixed(3)}%"></div>` : ''}
+        ${map.mall ? `<div class="pm-mall" style="${pos(map.mall)}" data-tip="${esc(d.area.name)}"></div>` : ''}
+        ${map.home ? `<div class="pm-home" style="${pos(map.home)}" data-tip="Home">Home</div>` : ''}
+        ${map.pins.map((p) => p.place
+          ? `<div class="pm-pin c${p.colour}" style="${pos(p)}" data-tip="${esc(p.place.name)} · ${p.text}${p.place.price ? ` · ${p.place.price}` : ''}${p.place.visits ? ` · ${p.place.visits} visits` : ''}">${p.mark}</div>`
+          : `<button type="button" class="pm-area" style="${pos(p)}" data-action="setPlaceFilter" data-key="view" data-value="close" data-tip="${esc(p.label)}: ${p.count} places. Press to see them.">${p.count}</button>`).join('')}
+        <p class="pm-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</p>
+      </div>
+      ${map.view === 'close' ? `<p class="note">Each place is shown around ${esc(d.area.name)}, the places you visit most nearest the middle. Their exact spots inside the mall are not known yet.</p>` : ''}
+      <ul class="sm-legend" aria-label="Halal status">
+        ${Object.entries(HALAL_WORDS).map(([key, w]) => `<li><span class="pm-key c${w.colour}" aria-hidden="true">${w.mark}</span>${w.text} <span class="dim">${d.counts[key]}</span></li>`).join('')}
+      </ul>
+      <p class="note">Price: $ ${PRICE_WORDS.$}, $$ ${PRICE_WORDS.$$}, $$$ ${PRICE_WORDS.$$$}. Estimates.</p>
+    </section>
+
+    <section class="grid stats" aria-label="Your food places">
+      <div class="card"><div class="label">Places you have paid at</div><div class="big">${num(d.visited.places)}</div><p class="note">of ${num(d.places.length)} here</p></div>
+      <div class="card"><div class="label">Visits</div><div class="big">${num(d.visited.visits)}</div><p class="note">from your payments</p></div>
+      <div class="card"><div class="label">Spent there</div><div class="big">${rm(d.visited.spent)}</div></div>
+      <div class="card"><div class="label">Halal certified</div><div class="big">${num(d.counts.certified)}</div><p class="note">${num(d.counts.muslimFriendly)} more Muslim-friendly</p></div>
+    </section>
+
+    <section class="card">
+      <h2>Where you go</h2>
+      ${visited.length ? `<ol class="list ranked">
+        ${visited.map((p) => `<li><span>${esc(p.name)} ${halalChip(p)} <span class="dim">· ${p.visits}× · about ${rm(p.average)} each · last ${dayText(p.last)}</span></span><span class="end">${rm(p.spent)}</span></li>`).join('')}
+      </ol>` : '<p class="note">None of your payments name a place on this list yet.</p>'}
+      <p class="note">Found by the name on each bank or e-wallet payment. Food delivery and payments with no shop name are not counted.</p>
+    </section>
+
+    <section class="card">
+      <h2>Your home</h2>
+      <p class="note">The map is centred on it. It is kept only in this app's database on your laptop, never in the code.</p>
+      <form class="form" data-action="saveHome">
+        ${field('Home (latitude, longitude)', 'home', `required inputmode="decimal" placeholder="3.0647, 101.6088"${d.centre.isHome ? ` value="${d.centre.lat}, ${d.centre.lng}"` : ''}`)}
+        <button class="btn primary" type="submit">Save home</button>
+        <button class="btn" type="button" data-action="useMyLocation">Use my location</button>
+        ${d.centre.isHome ? '<button class="btn" type="button" data-action="clearHome">Remove home</button>' : ''}
+      </form>
+      <p class="note">In Google Maps, press and hold on your home and copy the two numbers it shows.</p>
+    </section>
+
+    <section class="card">
+      <h2>All places ${chip({ text: `${shown.length}`, tone: '' })}</h2>
+      ${shown.length ? `<ul class="list">
+        ${shown.map((p) => `<li><span><strong>${esc(p.name)}</strong> ${halalChip(p)}<br><span class="dim">${esc(p.kind)}${p.price ? ` · ${p.price}` : ' · price not known yet'}${p.basis ? ` · ${BASIS_WORDS[p.basis]}` : ''} · <a href="${esc(p.source)}" target="_blank" rel="noopener">source</a></span></span><span class="end">${p.visits ? `${p.visits}×` : ''}</span></li>`).join('')}
+      </ul>` : '<p class="note">No place matches these filters.</p>'}
+      <p class="note">A halal certificate belongs to one outlet, not the brand. Check the certificate on the wall or in the Verify Halal app before you rely on it.</p>
+    </section>`;
+}
+
+const FOOD_TAB_VIEWS = { today: foodToday, progress: foodProgress, eat: foodEat, kitchen: foodKitchen, places: foodPlaces };
 
 // ================= health =================
 

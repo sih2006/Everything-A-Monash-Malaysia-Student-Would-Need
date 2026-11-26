@@ -247,3 +247,22 @@ select.tool.currency { max-width: 4.6rem; }
 
 .goal-result { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); }
 .goal-result h3 { margin: 0; font-size: 1.1rem; }
+
+/* Food places map: OpenStreetMap tiles with pins on top. Pins carry a letter as well as a colour. */
+.places-card { --c0: #8a8f8c; --c1: #2a78d6; --c2: #eb6834; --c3: #1baf7a; }
+[data-theme="dark"] .places-card { --c0: #7d8682; --c1: #3987e5; --c2: #d95926; --c3: #199e70; }
+.places-card .c0 { --c: var(--c0); } .places-card .c1 { --c: var(--c1); } .places-card .c2 { --c: var(--c2); } .places-card .c3 { --c: var(--c3); }
+.places-card .seg { margin-top: var(--s2); flex-wrap: wrap; }
+.place-map { position: relative; width: 100%; max-width: 640px; margin: var(--s3) auto 0; overflow: hidden; border-radius: 12px; background: var(--line); }
+.pm-tile { position: absolute; display: block; max-width: none; user-select: none; }
+[data-theme="dark"] .pm-tile { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); }
+.pm-square { position: absolute; border: 2px dashed var(--ink); border-radius: 4px; pointer-events: none; }
+.pm-pin, .pm-area, .pm-home, .pm-key { display: inline-grid; place-items: center; font-weight: 700; color: #fff; }
+.pm-pin, .pm-area, .pm-home, .pm-mall { position: absolute; transform: translate(-50%, -50%); }
+.pm-pin { width: clamp(15px, 4%, 26px); aspect-ratio: 1; border-radius: 50%; background: var(--c); border: 2px solid var(--surface); font-size: clamp(.55rem, 1.9vw, .8rem); box-shadow: 0 1px 3px rgb(0 0 0 / .35); }
+.pm-area { min-width: 40px; height: 40px; padding: 0 8px; border-radius: 20px; background: var(--c3); border: 3px solid var(--surface); font-size: 1rem; cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / .35); }
+.pm-home { padding: 2px 8px; border-radius: 8px; background: var(--ink); color: var(--surface); font-size: .8rem; }
+.pm-mall { width: 12px; height: 12px; border-radius: 50%; background: var(--ink); border: 2px solid var(--surface); }
+.pm-key { width: 20px; height: 20px; border-radius: 50%; background: var(--c); font-size: .7rem; }
+.pm-credit { position: absolute; right: 0; bottom: 0; margin: 0; padding: 1px 6px; font-size: .7rem; background: rgb(255 255 255 / .85); color: #333; }
+.pm-credit a { color: inherit; }

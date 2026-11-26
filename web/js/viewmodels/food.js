@@ -1,7 +1,7 @@
 // The Food screen's progress: today, this week and this month as finished text, and the common meals
 // grouped for quick add. Pure functions, so they are tested without a browser.
 
-export const FOOD_TABS = [['today', 'Today'], ['progress', 'Progress'], ['eat', 'What to eat'], ['kitchen', 'Kitchen']];
+export const FOOD_TABS = [['today', 'Today'], ['progress', 'Progress'], ['eat', 'What to eat'], ['kitchen', 'Kitchen'], ['places', 'Places']];
 export const isFoodTab = (tab) => FOOD_TABS.some(([id]) => id === tab);
 
 const NAMES = { day: 'Today', week: 'This week', month: 'This month' };

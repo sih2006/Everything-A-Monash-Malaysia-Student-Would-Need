@@ -9,6 +9,7 @@
 
 import { DEFAULT_SPAN, isSpan } from './expenses.js';
 import { isFoodTab } from './food.js';
+import { HALAL_FILTERS, PLACE_VIEWS, PRICE_FILTERS, isOneOf } from './places.js';
 
 // The currencies amounts can be shown in. Ringgit first: it is what everything is stored and typed in.
 export const SHOW_IN = ['MYR', 'USD', 'OMR', 'CZK', 'CAD', 'IDR'];
@@ -62,6 +63,12 @@ export function createAppViewModel({ api, storage, onChange = () => {} }) {
     budgetTab: BUDGET_TABS.includes(storage.get('budgetTab')) ? storage.get('budgetTab') : 'all', // the Budget tab that is open
     budgetAccount: savedAccounts(storage.get('budgetAccount')),  // the account shown on Banking and on Investing: { banking: id, investing: id }
     foodTab: isFoodTab(storage.get('foodTab')) ? storage.get('foodTab') : 'today',   // the Food tab that is open
+    // The Places map: which view, and the halal and price filters.
+    places: {
+      view: isOneOf(PLACE_VIEWS, storage.get('placeView')) ? storage.get('placeView') : 'area',
+      halal: isOneOf(HALAL_FILTERS, storage.get('placeHalal')) ? storage.get('placeHalal') : 'all',
+      price: isOneOf(PRICE_FILTERS, storage.get('placePrice')) ? storage.get('placePrice') : 'all'
+    },
     goalPlan: null,         // targets worked out from the weight goal, shown until the user uses or leaves them
     eatMeal: null,          // the meal What to eat shows; null means "the meal for the time of day"
     foodImport: null,       // food read from a picture, waiting for the user to check: [{ food, kcal, protein }]
@@ -431,6 +438,21 @@ export function createAppViewModel({ api, storage, onChange = () => {} }) {
       return act('food', () => api.logFood({ date: shown('food').date, food: food.name, kcal: food.kcal, protein: food.protein, meal, remember: true }), `${food.name} logged and saved to your meals.`);
     },
     setEatMeal(meal) { state.eatMeal = ['Breakfast', 'Lunch', 'Dinner', 'Snack'].includes(meal) ? meal : null; changed(); },
+    setPlaceFilter(key, value) {
+      const lists = { view: PLACE_VIEWS, halal: HALAL_FILTERS, price: PRICE_FILTERS };
+      if (!lists[key] || !isOneOf(lists[key], value)) return;
+      state.places[key] = value;
+      storage.set(`place${key[0].toUpperCase()}${key.slice(1)}`, value);
+      changed();
+    },
+    // Home, from "3.0647, 101.6088" (as copied from a map app) or from the device's location.
+    saveHome: (f) => act('food', () => {
+      const [lat, lng] = String(f.home ?? '').split(',').map((x) => Number(x.trim()));
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new ApiError(400, 'invalid', 'Type your home as latitude, longitude, for example 3.0647, 101.6088.');
+      return api.saveHome({ lat, lng });
+    }, 'Home saved.'),
+    saveHomeAt: (lat, lng) => act('food', () => api.saveHome({ lat, lng }), 'Home saved from your location.'),
+    clearHome: () => act('food', () => api.saveHome({ clear: true }), 'Home removed.'),
     setFoodTab(tab) {
       state.foodTab = isFoodTab(tab) ? tab : 'today';
       storage.set('foodTab', state.foodTab);

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EQUIPMENT, MAX_MINUTES, MEAL_TIMES, RECIPES } from '../src/recipes.js';
 
+import { AREAS, HALAL_STATUS, PLACES, PRICES } from '../src/places.js';
+import { distanceKm, foodPlaces } from '../src/domain.js';
 import { accountSummary, addDays, budgetSummary, foodPeriods, suggestRegulars, suggestMeals, targetsFromGoal, incomeSummary, monthlySpending, monthsBetween, reducibleSpending, spendingSpans, foodSummary, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange, weightTrend } from '../src/domain.js';
 
 // ---------- dates ----------
@@ -408,4 +410,49 @@ test('health: only this week\'s workouts are counted', () => {
   const s = health([], [{ id: 1, date: '2026-11-16', name: 'Pull' }, { id: 2, date: '2026-11-15', name: 'Last week' }]);
   assert.equal(s.workouts.done, 1);
   assert.equal(s.workouts.target, 4);
+});
+
+test('places: the distance between two points', () => {
+  assert.equal(distanceKm({ lat: 3, lng: 101 }, { lat: 3, lng: 101 }), 0);
+  assert.ok(Math.abs(distanceKm({ lat: 0, lng: 0 }, { lat: 1, lng: 0 }) - 111.19) < 0.01);   // one degree north is about 111 km
+});
+
+test('places: the square reaches the edge point from home, payments are matched by name, most visited first', () => {
+  const area = { name: 'Test Mall', lat: 3.1, lng: 101.6 };
+  const edge = { name: 'Station', lat: 3.1, lng: 101.62 };
+  const places = [
+    { name: 'Noodle Bar', halal: 'unknown', lat: 3.1, lng: 101.6 },
+    { name: 'Rice House', halal: 'certified', lat: 3.1, lng: 101.6, match: ['rice house test mall', 'ricehse'] },
+    { name: 'Far Cafe', halal: 'muslimFriendly', lat: 3.5, lng: 101.6 }
+  ];
+  const t = (what, amount, date) => ({ what, amount, date });
+  const r = foodPlaces({ places, area, edge, transactions: [t('RICE HOUSE TEST MALL', 12, '2026-03-02'), t('Ricehse', 8.5, '2026-03-09'), t('noodle bar', 20, '2026-02-01'), t('Other shop', 99, '2026-03-01')] });
+  assert.equal(r.centre.isHome, false);                                   // no home: the area is the centre
+  assert.ok(Math.abs(r.halfKm - 2.22) < 0.01);
+  assert.deepEqual(r.places.map((p) => [p.name, p.visits, p.spent, p.average, p.last]),
+    [['Rice House', 2, 20.5, 10.25, '2026-03-09'], ['Noodle Bar', 1, 20, 20, '2026-02-01'], ['Far Cafe', 0, 0, null, null]]);
+  assert.equal(r.places[0].match, undefined);                             // the match words are not sent out
+  assert.deepEqual(r.places.map((p) => p.inside), [true, true, false]);   // 44 km north is outside the square
+  assert.deepEqual(r.counts, { certified: 1, muslimFriendly: 1, unknown: 1, notHalal: 0 });
+  assert.deepEqual(r.visited, { places: 2, visits: 3, spent: 40.5 });
+  const home = foodPlaces({ places, area, edge, transactions: [], home: { lat: 3.1, lng: 101.61 } });
+  assert.equal(home.centre.isHome, true);
+  assert.ok(Math.abs(home.halfKm - 1.11) < 0.01);
+  assert.ok(Math.abs(home.bounds.east - 101.62) < 1e-6);                  // the square's side passes through the edge point
+});
+
+test('places data: every place has a known halal status with a reason and a source, and names are unique', () => {
+  assert.ok(PLACES.length >= 40);
+  const names = new Set();
+  for (const p of PLACES) {
+    assert.ok(HALAL_STATUS.includes(p.halal), p.name);
+    assert.ok(p.price === null || PRICES.includes(p.price), p.name);
+    assert.ok([null, 'outlet', 'brand', 'owner', 'name'].includes(p.basis), p.name);
+    if (p.halal !== 'unknown') assert.ok(p.basis, `${p.name} needs a reason for its halal status`);
+    if (p.halal === 'certified') assert.ok(['outlet', 'brand'].includes(p.basis), p.name);
+    assert.match(p.source, /^https:\/\//, p.name);
+    assert.ok(!names.has(p.name.toLowerCase()), `${p.name} twice`);
+    names.add(p.name.toLowerCase());
+  }
+  assert.ok(AREAS.every((a) => Math.abs(a.lat) <= 90 && Math.abs(a.lng) <= 180));
 });

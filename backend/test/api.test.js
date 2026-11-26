@@ -420,6 +420,19 @@ describe('food and health', () => {
   before(async () => { app = await start(); });
   after(() => app.close());
 
+  test('food places: the map data comes with the food day, and home is checked, saved and removed', async () => {
+    const before = (await app.call('GET', '/api/food')).body.places;
+    assert.ok(before.places.length > 0);
+    assert.equal(before.centre.isHome, false);
+    assert.ok(before.places.every((p) => p.match === undefined));
+    assert.equal((await app.call('PUT', '/api/food/home', { lat: 'north', lng: 101 })).status, 400);
+    assert.equal((await app.call('PUT', '/api/food/home', { lat: 95, lng: 101 })).status, 400);
+    const saved = (await app.call('PUT', '/api/food/home', { lat: 3.2, lng: 101.7 })).body.places;
+    assert.deepEqual([saved.centre.lat, saved.centre.lng, saved.centre.isHome], [3.2, 101.7, true]);
+    const cleared = (await app.call('PUT', '/api/food/home', { clear: true })).body.places;
+    assert.equal(cleared.centre.isHome, false);
+  });
+
   test('food: targets, logging and removing', async () => {
     await app.call('PUT', '/api/food/settings', { targetKcal: 2400, targetProtein: 140 });
     await app.call('POST', '/api/food/log', { food: 'Nasi lemak', kcal: 640, protein: 20, meal: 'Breakfast', remember: true });

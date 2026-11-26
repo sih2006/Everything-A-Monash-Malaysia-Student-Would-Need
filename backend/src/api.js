@@ -7,12 +7,13 @@
 import { timingSafeEqual } from 'node:crypto';
 
 import { inTransaction } from './db.js';
-import { ACCOUNT_KINDS, WORKOUT_KINDS, accountSummary, addDays, incomeSummary, monthlySpending, spendingSpans, budgetSummary, foodPeriods, foodSummary, suggestRegulars, suggestMeals, targetsFromGoal, ACTIVITY, FOOD_PRIORITIES, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange } from './domain.js';
+import { ACCOUNT_KINDS, WORKOUT_KINDS, accountSummary, addDays, incomeSummary, monthlySpending, spendingSpans, budgetSummary, foodPeriods, foodPlaces, foodSummary, suggestRegulars, suggestMeals, targetsFromGoal, ACTIVITY, FOOD_PRIORITIES, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange } from './domain.js';
 import { EngineMissing } from './engine.js';
 import { HttpError, check, createRouter, readJson, sendJson, sendStatic } from './http.js';
 import { lifeTree } from './life.js';
 import { CURRENCIES, RATES_SOURCE, RatesUnavailable } from './rates.js';
 import { PRESET_MEALS } from './meals.js';
+import { AREAS, EDGE, PLACES } from './places.js';
 import { EQUIPMENT, INGREDIENTS, RECIPES } from './recipes.js';
 import { loadDemo } from './seed.js';
 
@@ -446,7 +447,9 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       profile: store.getSetting('food.profile', null),
       advice: store.getSetting('food.advice', null),
       ai: gemini.configured,
-      plan: foodPlan(date, targets)
+      plan: foodPlan(date, targets),
+      // Food places on the map, with the payments that name them. Home is only in this database.
+      places: foodPlaces({ places: PLACES, transactions: store.listTransactions('0000-01-01', '9999-12-31'), home: store.getSetting('food.home', null), area: AREAS[0], edge: EDGE })
     };
   };
   // What to eat: the kitchen, and home-cooked recipes ranked for what is left of the day.
@@ -495,6 +498,13 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
   });
 
   // Food preferences: foods the user does not eat, and what counts most when suggesting recipes.
+  // Home: the centre of the places map. { clear: true } removes it.
+  const homeFrom = (h) => ({ lat: check.number(h.lat, 'lat', { min: -90, max: 90 }), lng: check.number(h.lng, 'lng', { min: -180, max: 180 }) });
+  route('PUT', '/api/food/home', ({ body }) => {
+    store.setSetting('food.home', body.clear === true ? null : homeFrom(body));
+    return foodFor(today());
+  });
+
   route('PUT', '/api/food/preferences', ({ body }) => {
     if (!Array.isArray(body.avoid)) throw new HttpError(400, 'invalid', 'The foods to avoid must be a list.', 'avoid');
     const avoid = [...new Set(body.avoid.map((w) => check.text(w, 'avoid', { max: 30 }).toLowerCase()))].slice(0, 20);
@@ -818,6 +828,7 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       if (!['male', 'female'].includes(fp.sex) || !ACTIVITY[fp.activity]) throw new HttpError(400, 'invalid', 'The food profile in the file is damaged.');
       settings['food.profile'] = { age: check.number(fp.age, 'age', { min: 15, max: 90, whole: true }), sex: fp.sex, activity: fp.activity, weeks: check.number(fp.weeks, 'weeks', { min: 1, max: 104, whole: true }) };
     }
+    if (s['food.home'] && typeof s['food.home'] === 'object') settings['food.home'] = homeFrom(s['food.home']);
     if (s['food.kitchen']) {
       const k = s['food.kitchen'];
       const listed = (value) => (Array.isArray(value) ? value : []);

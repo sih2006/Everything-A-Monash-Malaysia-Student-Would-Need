@@ -463,3 +463,41 @@ export function healthSummary({ date, today = date, targets, days, workouts, wei
     bests
   };
 }
+
+// ---------------- food places ----------------
+
+// The distance between two points on the Earth, in km (the haversine formula).
+export function distanceKm(a, b) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+// Food places on a square map. The centre is home (or the first area while no home is set); the square reaches the
+// edge point (SS15) in each direction. Each place gets the payments that name it: visits, money spent, the average
+// and the last visit. Places visited most come first.
+export function foodPlaces({ places, transactions, home = null, area, edge }) {
+  const centre = home ?? { lat: area.lat, lng: area.lng };
+  const halfKm = distanceKm(centre, edge);
+  const kmPerDegree = (6371 * Math.PI) / 180;            // the same Earth as distanceKm
+  const dLat = halfKm / kmPerDegree, dLng = halfKm / (kmPerDegree * Math.cos((centre.lat * Math.PI) / 180));
+  const bounds = { south: centre.lat - dLat, north: centre.lat + dLat, west: centre.lng - dLng, east: centre.lng + dLng };
+  const inside = (pt) => pt.lat >= bounds.south && pt.lat <= bounds.north && pt.lng >= bounds.west && pt.lng <= bounds.east;
+  const list = places.map(({ match, ...place }) => {
+    const keys = (match ?? [place.name]).map((k) => k.toLowerCase());
+    const paid = transactions.filter((t) => keys.some((k) => t.what.toLowerCase().includes(k)));
+    const spent = round2(paid.reduce((s, t) => s + t.amount, 0));
+    return {
+      ...place, visits: paid.length, spent, average: paid.length ? round2(spent / paid.length) : null,
+      last: paid.reduce((last, t) => (last && last > t.date ? last : t.date), null),
+      km: round2(distanceKm(centre, place)), inside: inside(place)
+    };
+  }).sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name));
+  const counts = Object.fromEntries(['certified', 'muslimFriendly', 'unknown', 'notHalal'].map((h) => [h, list.filter((p) => p.halal === h).length]));
+  const visited = list.filter((p) => p.visits > 0);
+  return {
+    centre: { ...centre, isHome: Boolean(home) }, area: { name: area.name, lat: area.lat, lng: area.lng }, edge,
+    halfKm: round2(halfKm), bounds, places: list, counts,
+    visited: { places: visited.length, visits: visited.reduce((s, p) => s + p.visits, 0), spent: round2(visited.reduce((s, p) => s + p.spent, 0)) }
+  };
+}

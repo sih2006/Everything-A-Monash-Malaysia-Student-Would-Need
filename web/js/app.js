@@ -198,6 +198,14 @@ const COMMANDS = {
   quickAddFood: (f, d) => vm.quickAddFood(d.id, $('select[name="quickMeal"]', view)?.value ?? 'Snack'),
   quickAddPreset: (f, d) => vm.quickAddPreset(d.name, $('select[name="quickMeal"]', view)?.value ?? 'Snack'),
   setFoodTab: (f, d) => vm.setFoodTab(d.tab),
+  setPlaceFilter: (f, d) => vm.setPlaceFilter(d.key, d.value),
+  clearHome: () => vm.clearHome(),
+  // The browser asks before it shares the location. Only the two numbers are sent, to this app's own server.
+  useMyLocation: () => new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('This browser cannot share its location. Type your home instead.'));
+    navigator.geolocation.getCurrentPosition((pos) => resolve(vm.saveHomeAt(pos.coords.latitude, pos.coords.longitude)),
+      () => reject(new Error('The location was not shared. Type your home instead.')), { timeout: 15000 });
+  }),
   logRecipe: (f, d) => vm.logRecipe(d.id, d.meal),
   setEatMeal: (f, d) => vm.setEatMeal(d.meal),
   readFoodPicture: async (f) => vm.readFoodPicture(await readPicture(f.picture)),
