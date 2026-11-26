@@ -152,6 +152,8 @@ describe('a damaged or edited file', () => {
     await fresh.call('PUT', '/api/food/advice', { text: 'More protein.', by: 'Test' });
     await fresh.call('PUT', '/api/food/kitchen', { equipment: ['Air fryer', 'Rice cooker'], pantry: ['Rice', 'Eggs'] });
     await fresh.call('PUT', '/api/food/home', { lat: 3.2, lng: 101.7 });
+    const placeName = (await fresh.call('GET', '/api/food')).body.places.places[0].name;
+    await fresh.call('PUT', '/api/food/places/edit', { name: placeName, hidden: true });
     await fresh.call('PUT', '/api/currency/manual', { code: 'USD', myrPerUnit: 4.2 });
     await fresh.call('PUT', '/api/food/preferences', { avoid: ['cucumber'], priority: 'time' });
     const category = (await fresh.call('GET', '/api/budget')).body.categories[0].name;
@@ -165,7 +167,7 @@ describe('a damaged or edited file', () => {
     await fresh.call('DELETE', '/api/data', { confirm: 'delete everything' });
     assert.equal((await fresh.call('POST', '/api/import', file)).status, 200);
     const back = (await fresh.call('GET', '/api/export')).body.settings;
-    for (const key of ['budget.advice', 'budget.regulars', 'food.advice', 'food.home', 'food.kitchen', 'food.preferences', 'food.profile', 'currency.manual']) assert.deepEqual(back[key], file.settings[key], key);
+    for (const key of ['budget.advice', 'budget.regulars', 'food.advice', 'food.home', 'food.placeEdits', 'food.kitchen', 'food.preferences', 'food.profile', 'currency.manual']) assert.deepEqual(back[key], file.settings[key], key);
     await fresh.close();
   });
 

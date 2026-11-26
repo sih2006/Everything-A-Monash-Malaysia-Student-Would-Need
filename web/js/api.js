@@ -100,6 +100,7 @@ export function createApi({ fetchImpl = (...args) => fetch(...args), getToken = 
     saveFoodAdvice: (text, by) => put('/api/food/advice', { text, by }),
     saveKitchen: (kitchen) => put('/api/food/kitchen', kitchen),
     saveHome: (home) => put('/api/food/home', home),
+    editPlace: (edit) => put('/api/food/places/edit', edit),
     savePreferences: (preferences) => put('/api/food/preferences', preferences),
     goalTargets: (answers) => post('/api/food/goal-targets', answers),
     readFoodPicture: (image, mimeType) => post('/api/food/read-picture', { image, mimeType }),

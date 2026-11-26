@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EQUIPMENT, MAX_MINUTES, MEAL_TIMES, RECIPES } from '../src/recipes.js';
 
-import { AREAS, CHECKED, HALAL_STATUS, PLACES, PRICES } from '../src/places.js';
+import { AREAS, BASES, CHECKED, HALAL_STATUS, PLACES, PRICES } from '../src/places.js';
 import { distanceKm, foodPlaces } from '../src/domain.js';
 import { accountSummary, addDays, budgetSummary, foodPeriods, suggestRegulars, suggestMeals, targetsFromGoal, incomeSummary, monthlySpending, monthsBetween, reducibleSpending, spendingSpans, foodSummary, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange, weightTrend } from '../src/domain.js';
 
@@ -435,7 +435,7 @@ test('places: the square reaches the edge point from home, payments are matched 
   assert.equal(r.places[0].match, undefined);                             // the match words are not sent out
   assert.deepEqual(r.places.map((p) => p.inside), [true, true, true, false]);   // 44 km north is outside the square
   // A closed place keeps its visits, but is not counted among the places to go.
-  assert.deepEqual(r.counts, { certified: 1, muslimFriendly: 1, unknown: 1, notHalal: 0 });
+  assert.deepEqual(r.counts, { certified: 1, muslimFriendly: 1, porkFree: 0, unknown: 1, notHalal: 0 });
   assert.equal(r.open, 3);
   assert.deepEqual(r.visited, { places: 3, visits: 4, spent: 47.5 });
   const home = foodPlaces({ places, area, edge, transactions: [], home: { lat: 3.1, lng: 101.61 } });
@@ -450,7 +450,8 @@ test('places data: every place has a known halal status with a reason and a sour
   for (const p of PLACES) {
     assert.ok(HALAL_STATUS.includes(p.halal), p.name);
     assert.ok(p.price === null || PRICES.includes(p.price), p.name);
-    assert.ok([null, 'outlet', 'brand', 'owner', 'name'].includes(p.basis), p.name);
+    assert.ok(p.basis === null || BASES.includes(p.basis), p.name);
+    assert.equal(p.exact, p.lat !== AREAS.find((a) => a.name === p.area).lat || p.lng !== AREAS.find((a) => a.name === p.area).lng, p.name);
     if (p.halal !== 'unknown') assert.ok(p.basis, `${p.name} needs a reason for its halal status`);
     if (p.halal === 'certified') assert.ok(['outlet', 'brand'].includes(p.basis), p.name);
     if (p.source === null) assert.match(p.reported, /^\d{4}-\d{2}-\d{2}$/, `${p.name} needs a source or the day it was reported`);

@@ -449,7 +449,7 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       ai: gemini.configured,
       plan: foodPlan(date, targets),
       // Food places on the map, with the payments that name them. Home is only in this database.
-      places: { ...foodPlaces({ places: PLACES, transactions: store.listTransactions('0000-01-01', '9999-12-31'), home: store.getSetting('food.home', null), area: AREAS[0], edge: EDGE }), checked: CHECKED }
+      places: { ...foodPlaces({ places: placesWithEdits(), transactions: store.listTransactions('0000-01-01', '9999-12-31'), home: store.getSetting('food.home', null), area: AREAS[0], edge: EDGE }), checked: CHECKED }
     };
   };
   // What to eat: the kitchen, and home-cooked recipes ranked for what is left of the day.
@@ -498,6 +498,31 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
   });
 
   // Food preferences: foods the user does not eat, and what counts most when suggesting recipes.
+  // The owner's changes to the places: a spot they put a place at, or a place hidden from the map. Kept by name.
+  const placesWithEdits = () => {
+    const edits = store.getSetting('food.placeEdits', {});
+    return PLACES.map((p) => {
+      const e = edits[p.name];
+      if (!e) return p;
+      return e.hidden ? { ...p, hidden: true } : { ...p, lat: e.lat, lng: e.lng, moved: true };
+    });
+  };
+  const placeEditFrom = (name, e) => {
+    if (!PLACES.some((p) => p.name === name)) throw new HttpError(400, 'invalid', 'That place is not on the list.', 'name');
+    return e.hidden === true ? { hidden: true } : { lat: check.number(e.lat, 'lat', { min: -90, max: 90 }), lng: check.number(e.lng, 'lng', { min: -180, max: 180 }) };
+  };
+  // { name, lat, lng } moves a place; { name, hidden: true } hides it; { name, reset: true } undoes either.
+  route('PUT', '/api/food/places/edit', ({ body }) => {
+    const name = check.text(body.name, 'name', { max: 80 });
+    const edits = { ...store.getSetting('food.placeEdits', {}) };
+    if (body.reset === true) {
+      if (!PLACES.some((p) => p.name === name)) throw new HttpError(400, 'invalid', 'That place is not on the list.', 'name');
+      delete edits[name];
+    } else edits[name] = placeEditFrom(name, body);
+    store.setSetting('food.placeEdits', edits);
+    return foodFor(today());
+  });
+
   // Home: the centre of the places map. { clear: true } removes it.
   const homeFrom = (h) => ({ lat: check.number(h.lat, 'lat', { min: -90, max: 90 }), lng: check.number(h.lng, 'lng', { min: -180, max: 180 }) });
   route('PUT', '/api/food/home', ({ body }) => {
@@ -829,6 +854,10 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       settings['food.profile'] = { age: check.number(fp.age, 'age', { min: 15, max: 90, whole: true }), sex: fp.sex, activity: fp.activity, weeks: check.number(fp.weeks, 'weeks', { min: 1, max: 104, whole: true }) };
     }
     if (s['food.home'] && typeof s['food.home'] === 'object') settings['food.home'] = homeFrom(s['food.home']);
+    if (s['food.placeEdits'] && typeof s['food.placeEdits'] === 'object') {
+      // A place that has left the list since the backup was made is dropped, not refused.
+      settings['food.placeEdits'] = Object.fromEntries(Object.entries(s['food.placeEdits']).filter(([name]) => PLACES.some((p) => p.name === name)).map(([name, e]) => [name, placeEditFrom(name, e ?? {})]));
+    }
     if (s['food.kitchen']) {
       const k = s['food.kitchen'];
       const listed = (value) => (Array.isArray(value) ? value : []);

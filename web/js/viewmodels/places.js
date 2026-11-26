@@ -4,41 +4,51 @@
 
 export const TILE = 256;
 export const PLACE_VIEWS = [['area', 'The area'], ['close', 'Close up']];
-export const HALAL_FILTERS = [['all', 'All'], ['certified', 'Halal certified'], ['muslimFriendly', 'Muslim-friendly'], ['unknown', 'Not checked'], ['notHalal', 'Not halal']];
+export const HALAL_FILTERS = [['all', 'All'], ['certified', 'Halal certified'], ['muslimFriendly', 'Muslim-friendly'], ['porkFree', 'Pork-free'], ['unknown', 'Not checked'], ['notHalal', 'Not halal']];
 export const PRICE_FILTERS = [['all', 'Any price'], ['$', '$'], ['$$', '$$'], ['$$$', '$$$']];
 export const HALAL_WORDS = {
-  certified: { text: 'Halal certified', mark: 'H', colour: 3 },
-  muslimFriendly: { text: 'Muslim-friendly', mark: 'M', colour: 1 },
-  unknown: { text: 'Not checked', mark: '?', colour: 0 },
-  notHalal: { text: 'Not halal', mark: '×', colour: 2 }
+  certified: { text: 'Halal certified', mark: 'H', colour: 3, tone: 'good' },
+  muslimFriendly: { text: 'Muslim-friendly', mark: 'M', colour: 1, tone: 'good' },
+  porkFree: { text: 'Pork-free, not halal', mark: 'P', colour: 4, tone: 'warn' },
+  unknown: { text: 'Not checked', mark: '?', colour: 0, tone: '' },
+  notHalal: { text: 'Not halal', mark: '×', colour: 2, tone: 'warn' }
 };
 export const BASIS_WORDS = {
   outlet: "This outlet's JAKIM certificate is listed",
   brand: 'The brand holds JAKIM certificates; this outlet is not checked',
-  owner: 'Muslim-owned; this outlet has no certificate on record',
+  owner: 'Muslim-owned; no certificate on record',
+  claim: 'Says its food is halal; no certificate',
+  listing: 'From a food guide; no certificate on record',
   name: 'Only from the name or the kind of food; not checked'
 };
-export const PRICE_WORDS = { $: 'under RM 15 a person', $$: 'RM 15 to 30 a person', $$$: 'over RM 30 a person' };
+export const PRICE_WORDS = { $: 'under RM 15 a person', $$: 'RM 15 to 35 a person', $$$: 'over RM 35 a person' };
 const ZOOM = { area: 14, close: 18 };
 
 export const isOneOf = (list, value) => list.some(([id]) => id === value);
 export const tileUrl = (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+// The place's own page on Google Maps, found by its name and area. No key is needed for a search link.
+export const googleMapsUrl = (p) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name}, ${p.area}`)}`;
 
-// A point in world pixels at zoom `z`.
+// A point in world pixels at zoom `z`, and back.
 export function project(lat, lng, z) {
   const size = TILE * 2 ** z;
   const s = Math.sin((lat * Math.PI) / 180);
   return { x: ((lng + 180) / 360) * size, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * size };
 }
+export function unproject(x, y, z) {
+  const size = TILE * 2 ** z;
+  const n = Math.PI - (2 * Math.PI * y) / size;
+  return { lat: (180 / Math.PI) * Math.atan(Math.sinh(n)), lng: (x / size) * 360 - 180 };
+}
 
-// Places that pass the filters. Closed places are never shown on the map or in the list of places to go.
+// Places to show: open, not hidden, and passing the filters.
 export function filterPlaces(places, { halal = 'all', price = 'all' } = {}) {
-  return places.filter((p) => !p.closed && (halal === 'all' || p.halal === halal) && (price === 'all' || p.price === price));
+  return places.filter((p) => !p.closed && !p.hidden && (halal === 'all' || p.halal === halal) && (price === 'all' || p.price === price));
 }
 
 // Everything needed to draw the map, in percent of the window so it scales with the screen.
-// "The area" shows the square around home and one pin per area. "Close up" shows each place around its area:
-// a place's spot inside a mall is not known yet, so places sit in rings around the mall's centre.
+// "The area" shows the square around home and one pin per area. "Close up" shows each place: at its own spot when it is
+// known (or the user put it there), or else in rings around the mall's centre, marked as an estimate.
 export function presentPlacesMap(data, filters = {}, width = 640, height = 640) {
   const view = filters.view === 'close' ? 'close' : 'area';
   const z = ZOOM[view];
@@ -55,21 +65,35 @@ export function presentPlacesMap(data, filters = {}, width = 640, height = 640) 
   }
   const shown = filterPlaces(data.places, filters);
   const nw = at(data.bounds.north, data.bounds.west), se = at(data.bounds.south, data.bounds.east);
-  const pins = view === 'area'
-    ? [{ ...at(data.area.lat, data.area.lng), label: data.area.name, count: shown.filter((p) => p.area === data.area.name).length }].filter((p) => p.count > 0)
-    : shown.map((p, i) => {
+  let pins;
+  if (view === 'area') {
+    const count = shown.filter((p) => p.area === data.area.name).length;
+    pins = count ? [{ ...at(data.area.lat, data.area.lng), label: data.area.name, count }] : [];
+  } else {
+    let n = 0;
+    pins = shown.map((p) => {
+      const words = HALAL_WORDS[p.halal];
+      if (p.exact || p.moved) return { ...at(p.lat, p.lng), place: p, ...words, estimated: false };
       // Rings of 8, 14, 20 ... pins around the mall, the most visited nearest the centre.
+      const i = n++;
       let ring = 0, start = 0;
       while (i >= start + 8 + ring * 6) { start += 8 + ring * 6; ring += 1; }
-      const inRing = 8 + ring * 6, angle = ((i - start) / inRing) * 2 * Math.PI - Math.PI / 2, r = 62 + ring * 44;
+      const angle = ((i - start) / (8 + ring * 6)) * 2 * Math.PI - Math.PI / 2, r = 62 + ring * 44;
       const base = project(p.lat, p.lng, z);
-      return { ...pct({ x: base.x + r * Math.cos(angle), y: base.y + r * Math.sin(angle) }), place: p, ...HALAL_WORDS[p.halal] };
+      return { ...pct({ x: base.x + r * Math.cos(angle), y: base.y + r * Math.sin(angle) }), place: p, ...words, estimated: true };
     });
+  }
   return {
     view, z, aspect: `${width} / ${height}`, tiles, pins,
+    window: { left, top, width, height },     // in world pixels: turns a press on the map back into a place on Earth
     square: view === 'area' ? { x: nw.x, y: nw.y, w: se.x - nw.x, h: se.y - nw.y } : null,
     home: data.centre.isHome ? at(data.centre.lat, data.centre.lng) : null,
     mall: view === 'close' ? at(data.area.lat, data.area.lng) : null,
     count: shown.length
   };
+}
+
+// Where a press on the map is on Earth: `fx` and `fy` are 0 to 1 across the map's width and height.
+export function pointAt(window, z, fx, fy) {
+  return unproject(window.left + fx * window.width, window.top + fy * window.height, z);
 }

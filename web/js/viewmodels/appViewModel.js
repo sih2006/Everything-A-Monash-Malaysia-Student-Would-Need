@@ -67,7 +67,9 @@ export function createAppViewModel({ api, storage, onChange = () => {} }) {
     places: {
       view: isOneOf(PLACE_VIEWS, storage.get('placeView')) ? storage.get('placeView') : 'area',
       halal: isOneOf(HALAL_FILTERS, storage.get('placeHalal')) ? storage.get('placeHalal') : 'all',
-      price: isOneOf(PRICE_FILTERS, storage.get('placePrice')) ? storage.get('placePrice') : 'all'
+      price: isOneOf(PRICE_FILTERS, storage.get('placePrice')) ? storage.get('placePrice') : 'all',
+      selected: null,       // the place opened from its pin or its name
+      moving: null          // the place waiting for a press on the map to set its spot
     },
     goalPlan: null,         // targets worked out from the weight goal, shown until the user uses or leaves them
     eatMeal: null,          // the meal What to eat shows; null means "the meal for the time of day"
@@ -439,6 +441,12 @@ export function createAppViewModel({ api, storage, onChange = () => {} }) {
     },
     setEatMeal(meal) { state.eatMeal = ['Breakfast', 'Lunch', 'Dinner', 'Snack'].includes(meal) ? meal : null; changed(); },
     setPlaceFilter(key, value) {
+      if (key === 'moving') {             // moving a place needs the close-up view, where its spot can be seen
+        state.places.moving = value || null;
+        if (value) state.places.view = 'close';
+        changed();
+        return;
+      }
       const lists = { view: PLACE_VIEWS, halal: HALAL_FILTERS, price: PRICE_FILTERS };
       if (!lists[key] || !isOneOf(lists[key], value)) return;
       state.places[key] = value;
@@ -451,6 +459,17 @@ export function createAppViewModel({ api, storage, onChange = () => {} }) {
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new ApiError(400, 'invalid', 'Type your home as latitude, longitude, for example 3.0647, 101.6088.');
       return api.saveHome({ lat, lng });
     }, 'Home saved.'),
+    selectPlace(name) { state.places.selected = name || null; state.places.moving = null; changed(); },
+    movePlace(name, lat, lng) {
+      state.places.moving = null;
+      state.places.selected = name;
+      return act('food', () => api.editPlace({ name, lat, lng }), `${name} moved.`);
+    },
+    editPlace(name, change) {
+      if (change === 'hide' && state.places.selected === name) state.places.selected = null;
+      return act('food', () => api.editPlace(change === 'hide' ? { name, hidden: true } : { name, reset: true }),
+        change === 'hide' ? `${name} is hidden from the map.` : `${name} is back at its first spot.`);
+    },
     saveHomeAt: (lat, lng) => act('food', () => api.saveHome({ lat, lng }), 'Home saved from your location.'),
     clearHome: () => act('food', () => api.saveHome({ clear: true }), 'Home removed.'),
     setFoodTab(tab) {

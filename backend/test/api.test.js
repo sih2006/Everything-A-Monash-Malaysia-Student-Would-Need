@@ -433,6 +433,18 @@ describe('food and health', () => {
     assert.equal(cleared.centre.isHome, false);
   });
 
+  test('food places: a place can be moved, hidden and put back; unknown places are refused', async () => {
+    const name = (await app.call('GET', '/api/food')).body.places.places.find((p) => !p.exact).name;
+    const find = (body) => body.places.places.find((p) => p.name === name);
+    const moved = find((await app.call('PUT', '/api/food/places/edit', { name, lat: 3.2, lng: 101.7 })).body);
+    assert.deepEqual([moved.lat, moved.lng, moved.moved], [3.2, 101.7, true]);
+    assert.equal(find((await app.call('PUT', '/api/food/places/edit', { name, hidden: true })).body).hidden, true);
+    const back = find((await app.call('PUT', '/api/food/places/edit', { name, reset: true })).body);
+    assert.ok(!back.hidden && !back.moved);
+    assert.equal((await app.call('PUT', '/api/food/places/edit', { name: 'No Such Place', hidden: true })).status, 400);
+    assert.equal((await app.call('PUT', '/api/food/places/edit', { name, lat: 'here', lng: 1 })).status, 400);
+  });
+
   test('food: targets, logging and removing', async () => {
     await app.call('PUT', '/api/food/settings', { targetKcal: 2400, targetProtein: 140 });
     await app.call('POST', '/api/food/log', { food: 'Nasi lemak', kcal: 640, protein: 20, meal: 'Breakfast', remember: true });

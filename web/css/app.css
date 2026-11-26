@@ -266,3 +266,12 @@ select.tool.currency { max-width: 4.6rem; }
 .pm-key { width: 20px; height: 20px; border-radius: 50%; background: var(--c); font-size: .7rem; }
 .pm-credit { position: absolute; right: 0; bottom: 0; margin: 0; padding: 1px 6px; font-size: .7rem; background: rgb(255 255 255 / .85); color: #333; }
 .pm-credit a { color: inherit; }
+
+.places-card { --c4: #eda100; } [data-theme="dark"] .places-card { --c4: #c98500; } .places-card .c4 { --c: var(--c4); }
+.pm-pin { padding: 0; cursor: pointer; line-height: 1; }
+.pm-pin.estimated { opacity: .62; border-style: dashed; }
+.pm-pin.selected { opacity: 1; outline: 3px solid var(--ink); outline-offset: 1px; z-index: 2; }
+.place-map.moving { cursor: crosshair; outline: 3px dashed var(--ink); }
+.place-detail { margin-top: var(--s3); padding: var(--s3); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.place-detail h3 { margin: 0; font-size: 1.1rem; }
+.place-actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }

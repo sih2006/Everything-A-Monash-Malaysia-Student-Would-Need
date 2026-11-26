@@ -495,7 +495,7 @@ export function foodPlaces({ places, transactions, home = null, area, edge }) {
   }).sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name));
   // A closed place keeps its visits (they are history) but is not counted among the places you can go to.
   const open = list.filter((p) => !p.closed);
-  const counts = Object.fromEntries(['certified', 'muslimFriendly', 'unknown', 'notHalal'].map((h) => [h, open.filter((p) => p.halal === h).length]));
+  const counts = Object.fromEntries(['certified', 'muslimFriendly', 'porkFree', 'unknown', 'notHalal'].map((h) => [h, open.filter((p) => p.halal === h).length]));
   const visited = list.filter((p) => p.visits > 0);
   return {
     centre: { ...centre, isHome: Boolean(home) }, area: { name: area.name, lat: area.lat, lng: area.lng }, edge,

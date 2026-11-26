@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HALAL_WORDS, TILE, filterPlaces, presentPlacesMap, project, tileUrl } from '../js/viewmodels/places.js';
+import { HALAL_WORDS, TILE, filterPlaces, googleMapsUrl, pointAt, presentPlacesMap, project, tileUrl, unproject } from '../js/viewmodels/places.js';
 
 const close = (a, b, d = 1e-6) => Math.abs(a - b) < d;
 
@@ -9,6 +9,12 @@ test('places map: points become tile pixels the way OpenStreetMap tiles do', () 
   assert.ok(close(project(0, 180, 1).x, TILE * 2));
   assert.ok(project(10, 0, 3).y < project(0, 0, 3).y);                  // north is up
   assert.equal(tileUrl(14, 1, 2), 'https://tile.openstreetmap.org/14/1/2.png');
+  const back = unproject(project(3.0647, 101.6088, 18).x, project(3.0647, 101.6088, 18).y, 18);
+  assert.ok(close(back.lat, 3.0647, 1e-9) && close(back.lng, 101.6088, 1e-9));   // there and back again
+});
+
+test('places map: a place opens on Google Maps by its name and area', () => {
+  assert.equal(googleMapsUrl({ name: 'A&W Test', area: 'Test Mall' }), 'https://www.google.com/maps/search/?api=1&query=A%26W%20Test%2C%20Test%20Mall');
 });
 
 const place = (name, halal, price, visits = 0) => ({ name, halal, price, visits, area: 'Test Mall', lat: 3.1, lng: 101.6 });
@@ -22,6 +28,7 @@ test('places map: filters by halal status and price', () => {
   assert.deepEqual(filterPlaces(data.places, { halal: 'certified' }).map((p) => p.name), ['A']);
   assert.deepEqual(filterPlaces(data.places, { price: '$' }).map((p) => p.name), ['A', 'D']);
   assert.equal(filterPlaces(data.places, {}).length, 4);
+  assert.equal(filterPlaces([...data.places, { ...place('F', 'certified', '$'), hidden: true }], {}).length, 4);   // hidden: not shown
   assert.deepEqual(filterPlaces([...data.places, { ...place('E', 'certified', '$'), closed: '2026-03-01' }], { halal: 'certified' }).map((p) => p.name), ['A']);   // closed: never shown
 });
 
@@ -47,4 +54,15 @@ test('places map: close up shows each place around the mall with its letter, and
   for (const p of map.pins) assert.ok(close(Math.hypot((p.x - 50) * 6.4, (p.y - 50) * 6.4), 62, 1e-6));   // the first ring
   assert.ok(map.home.x > 50 && map.home.y < 50);                        // home is north-east of the mall
   assert.equal(HALAL_WORDS.certified.text, 'Halal certified');
+  assert.ok(map.pins.every((p) => p.estimated));
+});
+
+test('places map: a place with its own spot sits there, not in the ring; a press on the map finds its spot', () => {
+  const spot = { ...place('S', 'certified', '$'), lat: 3.1003, lng: 101.6004, exact: true };
+  const map = presentPlacesMap({ ...data, places: [spot, ...data.places] }, { view: 'close' }, 640, 640);
+  const own = map.pins.find((p) => p.place.name === 'S');
+  assert.equal(own.estimated, false);
+  const back = pointAt(map.window, map.z, own.x / 100, own.y / 100);
+  assert.ok(close(back.lat, 3.1003, 1e-9) && close(back.lng, 101.6004, 1e-9));
+  assert.equal(map.pins.filter((p) => p.estimated).length, 4);
 });

@@ -5,6 +5,7 @@
 // This file connects them: it draws the View when the state changes, and it
 // turns clicks and submitted forms into ViewModel commands.
 
+import { pointAt } from './viewmodels/places.js';
 import { convertMoneyText, rateOf } from './viewmodels/currency.js';
 import { createApi } from './api.js';
 import { clamp, esc, f1, maskMoney } from './format.js';
@@ -200,6 +201,8 @@ const COMMANDS = {
   setFoodTab: (f, d) => vm.setFoodTab(d.tab),
   setPlaceFilter: (f, d) => vm.setPlaceFilter(d.key, d.value),
   clearHome: () => vm.clearHome(),
+  selectPlace: (f, d) => vm.selectPlace(d.name),
+  editPlace: (f, d) => vm.editPlace(d.name, d.change),
   // The browser asks before it shares the location. Only the two numbers are sent, to this app's own server.
   useMyLocation: () => new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject(new Error('This browser cannot share its location. Type your home instead.'));
@@ -252,6 +255,14 @@ view.addEventListener('submit', (e) => {
 });
 
 view.addEventListener('click', (e) => {
+  // Moving a food place: a press on the map (not on a pin) is where the place is.
+  const moveOn = e.target.closest('[data-place-move]');
+  if (moveOn && !e.target.closest('button, a')) {
+    const box = moveOn.getBoundingClientRect(), n = (key) => Number(moveOn.dataset[key]);
+    const spot = pointAt({ left: n('left'), top: n('top'), width: n('width'), height: n('height') }, n('z'), (e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height);
+    vm.movePlace(moveOn.dataset.placeMove, spot.lat, spot.lng);
+    return;
+  }
   const stop = e.target.closest('[data-stop]');
   if (stop) {                              // a stop on the map: show its details and centre it
     mapSelected = Number(stop.dataset.stop);
