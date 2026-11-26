@@ -117,7 +117,7 @@ Notes:
 - **Nothing worked out is stored.** GPA, verdicts, totals and summaries are calculated when asked for. So they can never be out of step with the marks.
 - **Deleting a unit deletes its assessments.** Deleting a budget category deletes its spending. The database enforces this (`ON DELETE CASCADE`).
 - **Days are text** in the form `YYYY-MM-DD`, worked out in Malaysian time. Text in that form sorts and compares correctly.
-- **`settings` keys:** `academics.currentTerm`, `academics.margin`, `academics.goal`, `academics.termDates`, `budget.limit`, `budget.advice`, `budget.regulars` (regular expenses: name, amount, category, account name), `currency.rates` (the last rates fetched, "1 MYR = x"), `currency.manual` (rates typed by hand, "1 x = y MYR"), `food.targets`, `food.advice`, `food.kitchen` (equipment and ingredients the user has), `food.preferences` (foods not eaten, and the priority), `food.profile` (age, sex, activity and weeks from the goal card), `health.targets`.
+- **`settings` keys:** `academics.currentTerm`, `academics.margin`, `academics.goal`, `academics.termDates`, `budget.limit`, `budget.advice`, `budget.regulars` (regular expenses: name, amount, category, account name), `currency.rates` (the last rates fetched, "1 MYR = x"), `currency.manual` (rates typed by hand, "1 x = y MYR"), `food.targets`, `food.advice`, `food.home` (the centre of the places map: latitude and longitude; only in the local database), `food.kitchen` (equipment and ingredients the user has), `food.preferences` (foods not eaten, and the priority), `food.profile` (age, sex, activity and weeks from the goal card), `health.targets`.
 - **An account's balance is not stored.** It is worked out from its moves, by day and then in the order entered. A `set` move means "it held exactly this much on this day": moves before it stop counting. A move between two of your own accounts is marked `transfer`, so it is never income or spending.
 - **There is one user**, so no table has a user column. Adding more users means adding one to every table (see section 4).
 - **Changes to the layout** are added as a new step at the end of `MIGRATIONS` in `backend/src/db.js`. The database remembers which steps it has run.
@@ -204,6 +204,7 @@ A change to grades returns the whole new grades report, so the screen can redraw
 | `POST /api/food/log` | `food`, `kcal`, `protein`, `meal`, `date`, `remember` | Logs a food. `remember: true` also saves it for quick add |
 | `DELETE /api/food/items/:id` | | Forgets a remembered food. What was logged with it stays |
 | `PUT /api/food/kitchen` | `equipment`, `pantry` (lists of names) | Saves the kitchen. Unknown names are dropped |
+| `PUT /api/food/home` | `lat`, `lng`, or `clear: true` | Saves or removes home for the places map. `GET /api/food` returns the map data as `places` |
 | `PUT /api/food/preferences` | `avoid` (a list of words), `priority` (`protein`, `cost` or `time`) | Saves the food preferences |
 | `POST /api/food/goal-targets` | `age`, `sex`, `activity`, `weeks` | Calories and protein worked out from the weight goal, with a verdict on the pace. Saves only the answers, never the targets |
  `text` (or `null`), `by` | Saves the advice shown under Progress |

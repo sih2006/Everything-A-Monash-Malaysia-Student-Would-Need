@@ -50,6 +50,7 @@ On 16 November 2026 the owner chose to build first, so most of the other documen
 | [0006](adr/0006-testing-and-build-tools.md) | Testing and build tools | Proposed |
 | [0007](adr/0007-native-android-app.md) | A native Android app in Kotlin | Accepted in part: the owner chose native and data on the phone |
 | [0008](adr/0008-exchange-rates.md) | Exchange rates for other currencies: free live rates, or typed by hand | Accepted |
+| [0009](adr/0009-food-places-map.md) | A map of food places from OpenStreetMap tiles, without a map library | Proposed |
 
 ## How planning connects to testing
 
