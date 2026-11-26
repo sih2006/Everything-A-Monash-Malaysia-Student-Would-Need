@@ -13,7 +13,7 @@ import { HttpError, check, createRouter, readJson, sendJson, sendStatic } from '
 import { lifeTree } from './life.js';
 import { CURRENCIES, RATES_SOURCE, RatesUnavailable } from './rates.js';
 import { PRESET_MEALS } from './meals.js';
-import { AREAS, EDGE, PLACES } from './places.js';
+import { AREAS, CHECKED, EDGE, PLACES } from './places.js';
 import { EQUIPMENT, INGREDIENTS, RECIPES } from './recipes.js';
 import { loadDemo } from './seed.js';
 
@@ -449,7 +449,7 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       ai: gemini.configured,
       plan: foodPlan(date, targets),
       // Food places on the map, with the payments that name them. Home is only in this database.
-      places: foodPlaces({ places: PLACES, transactions: store.listTransactions('0000-01-01', '9999-12-31'), home: store.getSetting('food.home', null), area: AREAS[0], edge: EDGE })
+      places: { ...foodPlaces({ places: PLACES, transactions: store.listTransactions('0000-01-01', '9999-12-31'), home: store.getSetting('food.home', null), area: AREAS[0], edge: EDGE }), checked: CHECKED }
     };
   };
   // What to eat: the kitchen, and home-cooked recipes ranked for what is left of the day.

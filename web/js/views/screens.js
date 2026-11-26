@@ -973,7 +973,7 @@ function foodPlaces(f, state) {
   return `
     <section class="card places-card">
       <div class="card-head"><h2>Food places</h2>${chip({ text: `${map.count} shown`, tone: '' })}</div>
-      <p class="note">${d.centre.isHome ? 'The square is centred on your home' : `No home set yet, so the square is centred on ${esc(d.area.name)}`}. It reaches ${esc(d.edge.name)} in each direction, about ${(Math.round(d.halfKm * 10) / 10).toFixed(1)} km. For now only ${esc(d.area.name)} is filled in.</p>
+      <p class="note">${d.centre.isHome ? 'The square is centred on your home' : `No home set yet, so the square is centred on ${esc(d.area.name)}`}. It reaches ${esc(d.edge.name)} in each direction, about ${(Math.round(d.halfKm * 10) / 10).toFixed(1)} km. For now only ${esc(d.area.name)} is filled in. The list was last checked on ${dayText(d.checked)}.</p>
       ${seg('view', PLACE_VIEWS, 'Map view')}
       ${seg('halal', HALAL_FILTERS, 'Halal status')}
       ${seg('price', PRICE_FILTERS, 'Price')}
@@ -995,7 +995,7 @@ function foodPlaces(f, state) {
     </section>
 
     <section class="grid stats" aria-label="Your food places">
-      <div class="card"><div class="label">Places you have paid at</div><div class="big">${num(d.visited.places)}</div><p class="note">of ${num(d.places.length)} here</p></div>
+      <div class="card"><div class="label">Places you have paid at</div><div class="big">${num(d.visited.places)}</div><p class="note">of ${num(d.open)} here</p></div>
       <div class="card"><div class="label">Visits</div><div class="big">${num(d.visited.visits)}</div><p class="note">from your payments</p></div>
       <div class="card"><div class="label">Spent there</div><div class="big">${rm(d.visited.spent)}</div></div>
       <div class="card"><div class="label">Halal certified</div><div class="big">${num(d.counts.certified)}</div><p class="note">${num(d.counts.muslimFriendly)} more Muslim-friendly</p></div>
@@ -1004,9 +1004,9 @@ function foodPlaces(f, state) {
     <section class="card">
       <h2>Where you go</h2>
       ${visited.length ? `<ol class="list ranked">
-        ${visited.map((p) => `<li><span>${esc(p.name)} ${halalChip(p)} <span class="dim">· ${p.visits}× · about ${rm(p.average)} each · last ${dayText(p.last)}</span></span><span class="end">${rm(p.spent)}</span></li>`).join('')}
+        ${visited.map((p) => `<li><span>${esc(p.name)} ${p.closed ? chip({ text: 'Closed', tone: 'warn' }) : halalChip(p)} <span class="dim">· ${p.visits}× · about ${rm(p.average)} each · last ${dayText(p.last)}</span></span><span class="end">${rm(p.spent)}</span></li>`).join('')}
       </ol>` : '<p class="note">None of your payments name a place on this list yet.</p>'}
-      <p class="note">Found by the name on each bank or e-wallet payment. Food delivery and payments with no shop name are not counted.</p>
+      <p class="note">Found by the name on each bank or e-wallet payment. Food delivery and payments with no shop name are not counted. A place that has closed stays here, but leaves the map.</p>
     </section>
 
     <section class="card">
@@ -1024,7 +1024,7 @@ function foodPlaces(f, state) {
     <section class="card">
       <h2>All places ${chip({ text: `${shown.length}`, tone: '' })}</h2>
       ${shown.length ? `<ul class="list">
-        ${shown.map((p) => `<li><span><strong>${esc(p.name)}</strong> ${halalChip(p)}<br><span class="dim">${esc(p.kind)}${p.price ? ` · ${p.price}` : ' · price not known yet'}${p.basis ? ` · ${BASIS_WORDS[p.basis]}` : ''} · <a href="${esc(p.source)}" target="_blank" rel="noopener">source</a></span></span><span class="end">${p.visits ? `${p.visits}×` : ''}</span></li>`).join('')}
+        ${shown.map((p) => `<li><span><strong>${esc(p.name)}</strong> ${halalChip(p)}<br><span class="dim">${esc(p.kind)}${p.price ? ` · ${p.price}` : ' · price not known yet'}${p.where ? ` · ${esc(p.where)}` : ''}${p.basis ? ` · ${BASIS_WORDS[p.basis]}` : ''} · ${p.source ? `<a href="${esc(p.source)}" target="_blank" rel="noopener">source</a>` : `added from what you told us on ${dayText(p.reported)}`}</span></span><span class="end">${p.visits ? `${p.visits}×` : ''}</span></li>`).join('')}
       </ul>` : '<p class="note">No place matches these filters.</p>'}
       <p class="note">A halal certificate belongs to one outlet, not the brand. Check the certificate on the wall or in the Verify Halal app before you rely on it.</p>
     </section>`;

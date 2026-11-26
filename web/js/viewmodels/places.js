@@ -31,9 +31,9 @@ export function project(lat, lng, z) {
   return { x: ((lng + 180) / 360) * size, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * size };
 }
 
-// Places that pass the filters.
+// Places that pass the filters. Closed places are never shown on the map or in the list of places to go.
 export function filterPlaces(places, { halal = 'all', price = 'all' } = {}) {
-  return places.filter((p) => (halal === 'all' || p.halal === halal) && (price === 'all' || p.price === price));
+  return places.filter((p) => !p.closed && (halal === 'all' || p.halal === halal) && (price === 'all' || p.price === price));
 }
 
 // Everything needed to draw the map, in percent of the window so it scales with the screen.

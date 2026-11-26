@@ -22,6 +22,7 @@ test('places map: filters by halal status and price', () => {
   assert.deepEqual(filterPlaces(data.places, { halal: 'certified' }).map((p) => p.name), ['A']);
   assert.deepEqual(filterPlaces(data.places, { price: '$' }).map((p) => p.name), ['A', 'D']);
   assert.equal(filterPlaces(data.places, {}).length, 4);
+  assert.deepEqual(filterPlaces([...data.places, { ...place('E', 'certified', '$'), closed: '2026-03-01' }], { halal: 'certified' }).map((p) => p.name), ['A']);   // closed: never shown
 });
 
 test('places map: the area view covers the window with tiles and centres the square; one pin per area', () => {

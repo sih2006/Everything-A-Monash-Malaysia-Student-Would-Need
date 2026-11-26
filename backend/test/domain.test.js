@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EQUIPMENT, MAX_MINUTES, MEAL_TIMES, RECIPES } from '../src/recipes.js';
 
-import { AREAS, HALAL_STATUS, PLACES, PRICES } from '../src/places.js';
+import { AREAS, CHECKED, HALAL_STATUS, PLACES, PRICES } from '../src/places.js';
 import { distanceKm, foodPlaces } from '../src/domain.js';
 import { accountSummary, addDays, budgetSummary, foodPeriods, suggestRegulars, suggestMeals, targetsFromGoal, incomeSummary, monthlySpending, monthsBetween, reducibleSpending, spendingSpans, foodSummary, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange, weightTrend } from '../src/domain.js';
 
@@ -423,18 +423,21 @@ test('places: the square reaches the edge point from home, payments are matched 
   const places = [
     { name: 'Noodle Bar', halal: 'unknown', lat: 3.1, lng: 101.6 },
     { name: 'Rice House', halal: 'certified', lat: 3.1, lng: 101.6, match: ['rice house test mall', 'ricehse'] },
-    { name: 'Far Cafe', halal: 'muslimFriendly', lat: 3.5, lng: 101.6 }
+    { name: 'Far Cafe', halal: 'muslimFriendly', lat: 3.5, lng: 101.6 },
+    { name: 'Old Diner', halal: 'certified', lat: 3.1, lng: 101.6, closed: '2026-03-20' }
   ];
   const t = (what, amount, date) => ({ what, amount, date });
-  const r = foodPlaces({ places, area, edge, transactions: [t('RICE HOUSE TEST MALL', 12, '2026-03-02'), t('Ricehse', 8.5, '2026-03-09'), t('noodle bar', 20, '2026-02-01'), t('Other shop', 99, '2026-03-01')] });
+  const r = foodPlaces({ places, area, edge, transactions: [t('RICE HOUSE TEST MALL', 12, '2026-03-02'), t('Ricehse', 8.5, '2026-03-09'), t('noodle bar', 20, '2026-02-01'), t('Other shop', 99, '2026-03-01'), t('Old Diner', 7, '2026-01-05')] });
   assert.equal(r.centre.isHome, false);                                   // no home: the area is the centre
   assert.ok(Math.abs(r.halfKm - 2.22) < 0.01);
   assert.deepEqual(r.places.map((p) => [p.name, p.visits, p.spent, p.average, p.last]),
-    [['Rice House', 2, 20.5, 10.25, '2026-03-09'], ['Noodle Bar', 1, 20, 20, '2026-02-01'], ['Far Cafe', 0, 0, null, null]]);
+    [['Rice House', 2, 20.5, 10.25, '2026-03-09'], ['Noodle Bar', 1, 20, 20, '2026-02-01'], ['Old Diner', 1, 7, 7, '2026-01-05'], ['Far Cafe', 0, 0, null, null]]);
   assert.equal(r.places[0].match, undefined);                             // the match words are not sent out
-  assert.deepEqual(r.places.map((p) => p.inside), [true, true, false]);   // 44 km north is outside the square
+  assert.deepEqual(r.places.map((p) => p.inside), [true, true, true, false]);   // 44 km north is outside the square
+  // A closed place keeps its visits, but is not counted among the places to go.
   assert.deepEqual(r.counts, { certified: 1, muslimFriendly: 1, unknown: 1, notHalal: 0 });
-  assert.deepEqual(r.visited, { places: 2, visits: 3, spent: 40.5 });
+  assert.equal(r.open, 3);
+  assert.deepEqual(r.visited, { places: 3, visits: 4, spent: 47.5 });
   const home = foodPlaces({ places, area, edge, transactions: [], home: { lat: 3.1, lng: 101.61 } });
   assert.equal(home.centre.isHome, true);
   assert.ok(Math.abs(home.halfKm - 1.11) < 0.01);
@@ -450,9 +453,12 @@ test('places data: every place has a known halal status with a reason and a sour
     assert.ok([null, 'outlet', 'brand', 'owner', 'name'].includes(p.basis), p.name);
     if (p.halal !== 'unknown') assert.ok(p.basis, `${p.name} needs a reason for its halal status`);
     if (p.halal === 'certified') assert.ok(['outlet', 'brand'].includes(p.basis), p.name);
-    assert.match(p.source, /^https:\/\//, p.name);
+    if (p.source === null) assert.match(p.reported, /^\d{4}-\d{2}-\d{2}$/, `${p.name} needs a source or the day it was reported`);
+    else assert.match(p.source, /^https:\/\//, p.name);
+    if (p.closed !== undefined) assert.match(p.closed, /^\d{4}-\d{2}-\d{2}$/, p.name);
     assert.ok(!names.has(p.name.toLowerCase()), `${p.name} twice`);
     names.add(p.name.toLowerCase());
   }
   assert.ok(AREAS.every((a) => Math.abs(a.lat) <= 90 && Math.abs(a.lng) <= 180));
+  assert.match(CHECKED, /^\d{4}-\d{2}-\d{2}$/);
 });
