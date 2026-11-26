@@ -29,6 +29,7 @@ Option 1. Two fixed views, **The area** (the square around home) and **Close up*
 
 - The map needs the internet. Without it, the pins and lists still show over an empty grey square.
 - The OpenStreetMap tile servers see the requests for the tiles (the area, not who is asking). The app sends only its address as the referrer.
-- A place's exact spot inside a mall is not known yet, so Close up shows the mall's places in rings around it.
+- Most places' exact spots are not in OpenStreetMap, so Close up shows them in rings around the mall, marked as estimates. The owner can move a place by pressing the map; the spot is saved only in the local database (`food.placeEdits`).
+- Each place has an "Open in Google Maps" link: a search link with the place's name and area, which needs no key. Google only sees it when the owner presses it.
 - Halal status can go out of date, and a certificate is for one outlet. The screen tells the user to check the certificate at the outlet.
 - If dragging and zooming become important (for example on the phone app in 0.8), this decision is reviewed and a library such as Leaflet considered.

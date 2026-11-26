@@ -72,7 +72,7 @@ The owner's real data (the transcript, bank statements, the e-wallet record, hei
  API and view-model tests |
 | Food advice | A placeholder for now; the AI helper writes it in v0.6 | API test |
 | Read a food picture | The AI helper reads a meal photo or a label; you check each row first | API test with a fake AI service |
-| Places (after v0.4.0) | A map of food places in a square around home that reaches SS15, from OpenStreetMap tiles ([ADR-0009](../adr/0009-food-places-map.md), Proposed). 53 places at Sunway Geo Avenue with halal status, its basis and a source, price where known, and visits found from payments | Rule, API, data and map tests, browser check |
+| Places (after v0.4.0) | A map of food places in a square around home that reaches SS15, from OpenStreetMap tiles ([ADR-0009](../adr/0009-food-places-map.md), Proposed). 54 places at Sunway Geo Avenue with halal status (certified, Muslim-friendly, pork-free, not checked, not halal), its basis and a source, price where known, and visits found from payments. Press a place for its Google Maps page; move or hide it on the map | Rule, API, data and map tests, browser check |
 
 Also fixed: a backup now keeps the budget and food advice, the kitchen and rates typed by hand. Before, loading a backup dropped them.
 
