@@ -17,7 +17,7 @@ int main(int argc, char** argv) {
     std::string first = argc > 1 ? argv[1] : "";
 
     if (first == "--version") {
-        std::printf("tracker 0.1.0\n");
+        std::printf("tracker 0.4.1\n");
         return 0;
     }
     if (first == "--help" || first == "-h") {

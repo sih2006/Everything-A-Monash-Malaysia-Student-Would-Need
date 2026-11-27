@@ -5,6 +5,7 @@
 // returns plain data. The full list of addresses is in docs/02-design/backend-schema.md.
 
 import { timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 import { inTransaction } from './db.js';
 import { ACCOUNT_KINDS, WORKOUT_KINDS, accountSummary, addDays, incomeSummary, monthlySpending, spendingSpans, budgetSummary, foodPeriods, foodPlaces, foodSummary, suggestRegulars, suggestMeals, yearMoney, targetsFromGoal, ACTIVITY, FOOD_PRIORITIES, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange } from './domain.js';
@@ -17,6 +18,8 @@ import { AREAS, CHECKED, EDGE, PLACES } from './places.js';
 import { EQUIPMENT, INGREDIENTS, RECIPES } from './recipes.js';
 import { loadDemo } from './seed.js';
 
+// The app's version is kept in one place, backend/package.json.
+const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 const GRADES = ['HD', 'D', 'C', 'P', 'NP', 'N', 'NH', 'WN'];
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -698,7 +701,7 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
 
   // ================= everything at once =================
 
-  route('GET', '/api/status', () => ({ ok: true, version: '0.1.0', today: today(), engine: engine.available(), ai: gemini.configured, empty: store.isEmpty(), demo }));
+  route('GET', '/api/status', () => ({ ok: true, version: VERSION, today: today(), engine: engine.available(), ai: gemini.configured, empty: store.isEmpty(), demo }));
 
   // One call for the home screen. If the engine is not built, the other three parts still load.
   // ================= currencies =================

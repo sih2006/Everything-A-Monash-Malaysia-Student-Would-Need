@@ -629,7 +629,7 @@ describe('the whole app', () => {
 
   test('status says what is ready', async () => {
     const { body } = await app.call('GET', '/api/status');
-    assert.deepEqual(body, { ok: true, version: '0.1.0', today: TODAY, engine: true, ai: false, empty: true, demo: false });
+    assert.deepEqual(body, { ok: true, version: '0.4.1', today: TODAY, engine: true, ai: false, empty: true, demo: false });
   });
 
   test('example data loads once, fills every part, and can be deleted again', async () => {

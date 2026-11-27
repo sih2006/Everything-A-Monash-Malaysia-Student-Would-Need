@@ -1,6 +1,6 @@
 {
   "name": "student-companion-backend",
-  "version": "0.1.0",
+  "version": "0.4.1",
   "description": "Local backend for the student companion app. No packages to install: it uses only what comes with Node.",
   "private": true,
   "type": "module",
