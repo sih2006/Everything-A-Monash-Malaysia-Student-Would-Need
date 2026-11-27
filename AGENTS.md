@@ -76,3 +76,15 @@ The step-by-step version, with a worked example, is [docs/handoff/mvvm-guide.md]
 ## 8. Honesty
 
 Say what you tested and what you did not. If a test fails, show the output. If you guessed, say it was a guess. The owner would rather read "I could not check this" than find out later.
+
+## 9. Working with agents
+
+The project uses three Claude Code agents in [.claude/agents/](.claude/agents/) ([ADR-0010](docs/adr/0010-plan-build-review-agents.md), Proposed). The main session runs with `/model opusplan`: Opus plans, Sonnet carries out.
+
+1. **Plan** in the main session (plan mode): what to build, split into small tasks, each with its files and how to know it is done.
+2. **Check the plan** with `advisor` (Opus) when the work is bigger than a small fix.
+3. **Build** each task with `builder` (Sonnet). It runs `python tools/check.py` and reports, but never commits.
+4. **Review** the finished change with `advisor` before it is committed. Fix what it finds.
+5. **Commit** from the main session, after the owner has seen the result.
+
+Use `scout` (Haiku) to find where something is instead of reading many files. For a small fix, skip the agents and do it in the main session: each agent starts fresh and has to read everything again.
