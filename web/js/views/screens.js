@@ -393,7 +393,8 @@ function yearCard(b) {
       <div class="grid stats">
         <div><div class="label">Money in</div><div class="big">${rm(y.in.total)}</div></div>
         <div><div class="label">Money out</div><div class="big">${rm(y.out.total)}</div></div>
-        <div><div class="label">${y.left < 0 ? 'Short by' : 'Left over'}</div><div class="big">${rm(Math.abs(y.left))}</div></div>
+        <div><div class="label">${y.left < 0 ? 'Short by' : 'Left over'}</div><div class="big">${rm(Math.abs(y.left))}</div>
+          ${y.invested ? `<p class="note">${rm(y.invested)} moved into investing, ${rm(y.spendable)} ${y.spendable < 0 ? 'less in your bank and wallets' : 'more in your bank and wallets'}</p>` : ''}</div>
       </div>
       <div class="grid wide">
         <div>

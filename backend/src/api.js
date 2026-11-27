@@ -246,7 +246,7 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       // Balances are always as they are now, whichever month is being looked at.
       money: accountSummary(store.listAccounts(), moves),
       // Money in and out for the calendar year of the month shown, with the categories the user leaves out.
-      year: yearMoney({ year: month.slice(0, 4), categories: store.listCategories(), transactions: upToMonth.filter((t) => t.date >= `${month.slice(0, 4)}-01-01`), moves: moves.filter((m) => m.date <= to), leaveOut: store.getSetting('budget.leaveOut', []) })
+      year: yearMoney({ year: month.slice(0, 4), categories: store.listCategories(), transactions: upToMonth.filter((t) => t.date >= `${month.slice(0, 4)}-01-01`), moves: moves.filter((m) => m.date <= to), accounts: store.listAccounts(), leaveOut: store.getSetting('budget.leaveOut', []) })
     };
   }
   const budgetNow = () => budgetFor(today().slice(0, 7));

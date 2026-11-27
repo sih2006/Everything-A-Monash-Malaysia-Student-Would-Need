@@ -190,7 +190,8 @@ export function brandSpending(transactions, shown = 15) {
 // Money friends paid back (an "in" whose note starts "Paid back") is taken off both sides too: it was your money
 // coming back for their share, not money you got or spent. Moves between your own accounts never count.
 export const PAID_BACK = /^paid back\b/i;
-export function yearMoney({ year, categories, transactions, moves, leaveOut = [] }) {
+// What is left over is split into what was moved into investing accounts (`invested`) and what stayed spendable.
+export function yearMoney({ year, categories, transactions, moves, accounts = [], leaveOut = [] }) {
   const from = `${year}-01-01`, to = `${year}-12-31`;
   const inYear = (d) => d >= from && d <= to;
   const sum = (list) => round2(list.reduce((s, x) => s + x.amount, 0));
@@ -217,12 +218,14 @@ export function yearMoney({ year, categories, transactions, moves, leaveOut = []
   const moneyIn = round2(sum([...sources].map(([, amount]) => ({ amount }))) - leftOutTotal);
   const moneyOut = round2(sum(fixed) + everyday - paidBack);
   const last = [...spent.map((t) => t.date), ...ins.map((m) => m.date)].sort().at(-1) ?? null;
+  const investing = new Set(accounts.filter((a) => a.kind === 'investment').map((a) => a.id));
+  const invested = round2(moves.filter((m) => m.transfer && investing.has(m.accountId) && inYear(m.date)).reduce((s, m) => s + (m.kind === 'in' ? m.amount : -m.amount), 0));
   return {
     year, from, last,
     in: { total: moneyIn, sources: [...sources].map(([source, amount]) => ({ source, amount })).sort((a, b) => b.amount - a.amount) },
     out: { total: moneyOut, fixed, everyday, ownEveryday: round2(everyday - paidBack) },
     leaveOut, leftOut, leftOutTotal, paidBack,
-    left: round2(moneyIn - moneyOut)
+    left: round2(moneyIn - moneyOut), invested, spendable: round2(moneyIn - moneyOut - invested)
   };
 }
 

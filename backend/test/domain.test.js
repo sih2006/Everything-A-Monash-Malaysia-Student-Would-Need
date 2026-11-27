@@ -37,10 +37,10 @@ test('the year: left-out categories and money paid back come off both sides', ()
   const t = (category, amount, date = '2026-03-01') => ({ category, amount, date, what: 'x' });
   const m = (amount, note, date = '2026-02-01', more = {}) => ({ kind: 'in', amount, note, date, transfer: false, ...more });
   const y = yearMoney({
-    year: '2026', categories, leaveOut: ['fees'],
+    year: '2026', categories, leaveOut: ['fees'], accounts: [{ id: 9, kind: 'investment' }, { id: 1, kind: 'bank' }],
     transactions: [t('Fees', 1000), t('Rent', 300), t('Rent', 300), t('Food', 120), t('Food', 50, '2025-12-31')],
     moves: [m(1500, 'Money from home'), m(200, 'Money from home'), m(40, 'Paid back: A friend'), m(10, 'Refund'),
-      m(99, 'From Bank', '2026-02-02', { transfer: true }), m(7, 'Money from home', '2025-12-30'), { kind: 'out', amount: 5, note: '', date: '2026-02-01' }]
+      m(99, 'From Bank', '2026-02-02', { transfer: true, accountId: 9 }), { kind: 'out', amount: 9, date: '2026-04-01', transfer: true, accountId: 9 }, m(7, 'Money from home', '2025-12-30'), { kind: 'out', amount: 5, note: '', date: '2026-02-01' }]
   });
   assert.deepEqual(y.in.sources, [{ source: 'Money from home', amount: 1700 }, { source: 'Refund', amount: 10 }]);
   assert.equal(y.leftOutTotal, 1000);
@@ -51,6 +51,7 @@ test('the year: left-out categories and money paid back come off both sides', ()
   assert.equal(y.out.ownEveryday, 80);
   assert.equal(y.out.total, 680);
   assert.equal(y.left, 30);
+  assert.deepEqual([y.invested, y.spendable], [90, -60]);   // 99 moved into investing, 9 taken back out
   assert.equal(y.last, '2026-03-01');
   assert.equal(yearMoney({ year: '2026', categories, transactions: [], moves: [] }).last, null);
 });
