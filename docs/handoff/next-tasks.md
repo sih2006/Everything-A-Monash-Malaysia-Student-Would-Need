@@ -45,6 +45,7 @@ Each one is a small pull request.
 | C1 | **Browser tests in CI.** Needs the `@playwright/test` package, so ask the owner first. Turn the hand-run browser checks into a script. | 0.9 | new `web/e2e/`, `ci.yml` | The script passes locally and in CI, and fails if a button's action is unwired |
 | C16 | **Import a bank statement from a file** (CSV first): pick the file, check the rows, sort them into categories, skip moves between your own accounts (BUD-18) | 0.7 | `backend/`, `web/` | A test file with known rows gives the right totals, and running it twice adds nothing twice |
 | C17 | **Rules that sort spending by shop name** (for example "GRAB" goes to Eating out), editable in the app | 0.7 | `backend/`, `web/` | Tests for matching and for a rule that changes |
+| C18 | **Places: add Sunway Square**, the next area the owner picked, with a halal status, its basis and a source for every place, as for Sunway Geo Avenue | 0.4.x | `backend/src/places.js` | Sunway Square has its own Close up view, and the data tests pass |
 | C12 | **Android: port the budget, food and health rules to Kotlin**, with the same worked examples as `backend/test/domain.test.js` | 0.8 | `android/` | JUnit tests pass with the same numbers |
 | C13 | **Android: a database on the phone** with the same tables as `backend/src/db.js` | 0.8 | `android/` | Data stays after the app is closed |
 | C14 | **Android: screens in Compose, MVVM**, starting with Grades | 0.8 | `android/` | The phone shows the same report as the laptop for the same data |
