@@ -171,7 +171,7 @@ A change to grades returns the whole new grades report, so the screen can redraw
 | `POST /api/budget/regulars` | `name`, `amount`, `category`, `accountId` (optional) | Saves a regular expense. The budget answer lists them as `regulars`, with `suggestedRegulars` from the last 90 days |
 | `DELETE /api/budget/regulars/:id` | | Removes a regular expense. Spending already added stays |
 | `PUT /api/budget/leave-out` | `category`, `leaveOut` (true or false) | Leaves a category out of the year so far, or counts it again. The budget answer has `year` (money in and out for the calendar year) and, in each period, `brands` (spending by shop) |
- `text` (or `null` to remove), `by` | Saves the advice shown on the Expenses tab. For now it is written by hand; later the AI helper fills it |
+| `PUT /api/budget/advice` | `text` (or `null` to remove), `by` | Saves the advice shown on the Expenses tab. For now it is written by hand; later the AI helper fills it |
 | `DELETE /api/budget/categories/:id` | | Removes a category and its spending |
 | `POST /api/transactions` | `what`, `amount`, `category` (its name), `date`, `accountId` (optional) | Adds spending. The date cannot be in the future. With `accountId`, the account goes down too |
 | `DELETE /api/transactions/:id` | | Removes spending |
@@ -209,7 +209,7 @@ A change to grades returns the whole new grades report, so the screen can redraw
 | `PUT /api/food/places/edit` | `name` with `lat`, `lng`; or `hidden: true`; or `reset: true` | Moves a place, hides it, or undoes either. Unknown names are refused |
 | `PUT /api/food/preferences` | `avoid` (a list of words), `priority` (`protein`, `cost` or `time`) | Saves the food preferences |
 | `POST /api/food/goal-targets` | `age`, `sex`, `activity`, `weeks` | Calories and protein worked out from the weight goal, with a verdict on the pace. Saves only the answers, never the targets |
- `text` (or `null`), `by` | Saves the advice shown under Progress |
+| `PUT /api/food/advice` | `text` (or `null`), `by` | Saves the advice shown under Progress |
 | `POST /api/food/read-picture` | `image` (base64), `mimeType` | Food, calories and protein read from a photo or label by the AI helper. Saves nothing |
 | `DELETE /api/food/log/:id` | | Removes an entry |
 

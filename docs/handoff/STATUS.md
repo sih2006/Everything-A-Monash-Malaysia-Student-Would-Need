@@ -53,7 +53,7 @@ python tools/check.py                build and run every test
 | Hide numbers | One switch hides every mark, grade, target and amount on every screen (it replaced Hide grades and Hide money) | View-model tests |
 | Looking back | The Expenses tab switches between this month, 3 months, a year and all time: total spent, essential, could cut, a spending map with the totals for that period, and a month-by-month table of what went where | Rule, API and view-model tests, browser check |
 | Regular expenses | One-press Quick add on the Expenses tab (rent or a usual meal, for example), with suggestions from repeated spending | Rule, API and view-model tests, browser check |
- A converter, and a switch that shows every amount in USD, OMR, CZK, CAD or IDR. Live rates once a day, or a rate typed by hand ([ADR-0008](../adr/0008-exchange-rates.md)) | API tests with a fake rate service, view-model tests, browser check |
+| Other currencies | A converter, and a switch that shows every amount in USD, OMR, CZK, CAD or IDR. Live rates once a day, or a rate typed by hand ([ADR-0008](../adr/0008-exchange-rates.md)) | API tests with a fake rate service, view-model tests, browser check |
 | Life tree | The Map's Life view: years down the left; studies, money, food and health branching right, down to single days | 8 rule tests, 10 view-model tests |
 | Also in this version | Pass/fail units; GPA, CGPA and WAM that follow the what-if sliders; more grade sorting; body weight with BMI, water, workouts with exercises and best lifts | Core, rule, API and view-model tests |
 
@@ -69,7 +69,7 @@ The owner's real data (the transcript, bank statements, the e-wallet record, hei
 | What to eat | 18 quick, halal home-cooked recipes (20 minutes or less, for a stove, an air fryer and a toaster), shown by meal: breakfast, lunch, dinner or snack, with estimated costs, ranked by what is left of the day and by protein after a workout; set aside when the kitchen lacks the equipment. No takeout suggestions | Rule and API tests |
 | Preferences | Foods you do not eat (cucumber, pickles and noodles for the owner) and what counts most: high protein, cheapest or quickest | Rule, API and view-model tests |
 | Targets from your goal | Calories and protein worked out from the goal weight, weeks, age, sex and activity, with a verdict on the pace and a safe floor; used only when you press "Use these" | Rule, API and view-model tests |
- API and view-model tests |
+| Kitchen | Tick your equipment and the ingredients you keep | API and view-model tests |
 | Food advice | A placeholder for now; the AI helper writes it in v0.6 | API test |
 | Read a food picture | The AI helper reads a meal photo or a label; you check each row first | API test with a fake AI service |
 | Places (after v0.4.0) | A map of food places in a square around home that reaches SS15, from OpenStreetMap tiles ([ADR-0009](../adr/0009-food-places-map.md), Proposed). 54 places at Sunway Geo Avenue with halal status (certified, Muslim-friendly, pork-free, not checked, not halal), its basis and a source, price where known, and visits found from payments. Press a place for its Google Maps page; move or hide it on the map | Rule, API, data and map tests, browser check |

@@ -58,7 +58,7 @@ Added on 17 and 18 November 2026, from what the owner asked for. Written after t
 | BUD-24 | Regular expenses (such as rent, or a usual meal) are saved with a name, an amount, a category and an account, and each is one press to add on the Expenses tab. The same place at the same amount twice or more in 90 days is suggested; nothing is saved without the user. | Should | 0.3 | Built, tested |
 | BUD-25 | The Overview tab shows the calendar year so far: money in by source and money out (essential categories by name, then day-to-day spending), and what is left. The user can leave a category out (such as tuition paid with money sent only for it): its spending is taken off both money in and money out. Money in noted "Paid back" is taken off both sides. Moves between the user's own accounts never count. | Should | 0.4 | Built, tested |
 | BUD-26 | The Expenses tab lists where the money adds up for the period picked: each shop with every outlet and name the bank uses put together (for example "Burger King Sunway" and "Burger King"), with the number of payments and the exact total, and the names under each shop when there are several. | Should | 0.4 | Built, tested |
- one block per category outside the essential ones, sized by the average month, with the places inside it. A legend, a hover tip on every block and a table view. | Should | 0.3 | Built, tested. Checked in light, dark and at phone width |
+| BUD-19 | A spending map on the Expenses tab: one block per category outside the essential ones, sized by the average month, with the places inside it. A legend, a hover tip on every block and a table view. | Should | 0.3 | Built, tested. Checked in light, dark and at phone width |
 
 ## Food
 
@@ -84,7 +84,7 @@ Added on 17 and 18 November 2026, from what the owner asked for. Written after t
 | NUT-19 | The places the user visits are found from their payments by name: visits, money spent, the average and the last visit, most visited first. | Should | 0.4 | Built, tested |
 | NUT-20 | Pressing a place opens it: its Google Maps page, its halal source, and whether its spot is known or estimated. The user can move a place by pressing the map, hide it, or put it back. These changes are kept only in the local database. | Should | 0.4 | Built, tested |
 | NUT-21 | The halal filter on the Places map can pick more than one status at once (for example Halal certified and Muslim-friendly). "All" clears the picks. | Should | 0.4 | Built, tested |
-, and food can be logged on it. | Should | 0.2 | Built, tested |
+| NUT-07 | Another day can be viewed, and food can be logged on it. | Should | 0.2 | Built, tested |
 
 ## Health
 
