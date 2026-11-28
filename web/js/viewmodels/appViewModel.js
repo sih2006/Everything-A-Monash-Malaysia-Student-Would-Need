@@ -397,7 +397,7 @@ export function createAppViewModel({ api, storage, onChange = () => {} }) {
     },
     removeRegular: (id) => act('budget', () => api.removeRegular(id), 'Regular expense removed.'),
     // Essential spending (rent, fees) is never listed as something you could cut.
-    setLeaveOut: (category, leaveOut) => act('budget', () => api.setLeaveOut(category, leaveOut), leaveOut ? `${category} is left out of the year.` : `${category} counts in the year again.`),
+    setLeaveOut: (category, leaveOut) => act('budget', () => api.setLeaveOut(category, leaveOut), leaveOut ? `${category} is kept apart from the budget numbers.` : `${category} counts in the budget again.`),
     setEssential: (id, essential) => act('budget', () => api.updateCategory(id, { essential }), essential ? 'Marked as essential.' : 'No longer essential.'),
     saveAdvice: (text) => act('budget', () => {
       if (!String(text ?? '').trim()) throw new ApiError(400, 'invalid', 'Write some advice first, or remove it.');

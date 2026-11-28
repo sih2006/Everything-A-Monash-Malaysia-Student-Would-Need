@@ -381,6 +381,13 @@ function currencyCards(state) {
     </section>`;
 }
 
+// A short note for a total that leaves out the categories kept apart, such as "Not counting Tuition (RM 800)."
+// Empty when nothing was kept apart in that total.
+function apartNote(b, amount) {
+  const names = (b.year?.leaveOut ?? []).map(esc).join(' and ');
+  return amount ? `<p class="note">Not counting ${names} (${rm(amount)}).</p>` : '';
+}
+
 // The year so far: money in and out, without the categories left out (such as tuition) and without what friends paid back.
 function yearCard(b) {
   const y = b.year;
@@ -417,9 +424,9 @@ function yearCard(b) {
         </div>
       </div>
       <p class="note">Moves between your own accounts are not counted. ${y.leftOutTotal ? `${leftOutWords} (${rm(y.leftOutTotal)}) is left out of both sides, because the money sent for it went straight out again. ` : ''}Money in noted "Paid back" is taken off both sides: it was your money coming back.</p>
-      ${fold('leave-out', 'Leave a category out of the year', `
-        <p class="note">For example tuition paid with money sent only for it.</p>
-        <ul class="list">${b.categories.map((c) => { const out = y.leaveOut.includes(c.name); return `<li><span>${esc(c.name)}</span><span class="end"><button type="button" class="link" data-action="setLeaveOut" data-category="${esc(c.name)}" data-leave="${!out}" aria-pressed="${out}">${out ? 'Left out' : 'Leave out'}</button></span></li>`; }).join('')}</ul>`)}
+      ${fold('leave-out', 'Keep a category apart', `
+        <p class="note">For example tuition paid with money sent only for it. A category kept apart is left out of every budget number (spending, money in, Could cut, the year) and shown on its own. Your account balances do not change.</p>
+        <ul class="list">${b.categories.map((c) => { const out = y.leaveOut.includes(c.name); return `<li><span>${esc(c.name)}</span><span class="end"><button type="button" class="link" data-action="setLeaveOut" data-category="${esc(c.name)}" data-leave="${!out}" aria-pressed="${out}">${out ? 'Kept apart' : 'Keep apart'}</button></span></li>`; }).join('')}</ul>`)}
     </section>`;
 }
 
@@ -438,8 +445,8 @@ function overviewTab(b, state) {
     </section>` : ''}
     ${yearCard(b)}
     <section class="grid stats" aria-label="This month">
-      <div class="card"><div class="label">Money in, ${esc(b.monthName)}</div><div class="big">${rm(b.income?.total ?? 0)}</div></div>
-      <div class="card"><div class="label">Spent</div><div class="big">${rm(b.spent)}</div>${b.hasLimit ? `<p class="note">${Math.round(b.spentPercent)}% of your limit</p>` : ''}</div>
+      <div class="card"><div class="label">Money in, ${esc(b.monthName)}</div><div class="big">${rm(b.income?.total ?? 0)}</div>${apartNote(b, b.income?.apart)}</div>
+      <div class="card"><div class="label">Spent</div><div class="big">${rm(b.spent)}</div>${b.hasLimit ? `<p class="note">${Math.round(b.spentPercent)}% of your limit</p>` : ''}${apartNote(b, b.apartTotal)}</div>
       <div class="card"><div class="label">Could cut</div><div class="big">${rm(b.reducible?.perMonth ?? 0)}</div><p class="note">a month, from the last 3 months</p></div>
     </section>
     <section class="card">
@@ -488,7 +495,7 @@ function incomeSection(b, day) {
   return `
     <section class="card">
       <div class="card-head"><h2>Money in: ${rm(income.total)}</h2>${income.total ? chip(income.net >= 0 ? { text: `${rm(income.net)} left after spending`, tone: 'good' } : { text: `${rm(-income.net)} more out than in`, tone: 'warn' }) : ''}</div>
-      ${income.sources.length ? `<ul class="list">${income.sources.map((s) => `<li><span>${esc(s.source)}</span><span class="end">${rm(s.amount)}</span></li>`).join('')}</ul>`
+      ${income.sources.length ? `<ul class="list">${income.sources.map((s) => `<li><span>${esc(s.source)}</span><span class="end">${rm(s.amount)}</span></li>`).join('')}${income.apart ? `<li class="dim"><span>Minus the part that paid ${(b.year?.leaveOut ?? []).map(esc).join(' and ')}</span><span class="end">−${rm(income.apart)}</span></li>` : ''}</ul>`
         : '<p class="note">Nothing came in this month yet. Moving money between your own accounts does not count.</p>'}
       ${accounts.length ? fold('money-in', 'Add money in', `
         <form class="form" data-action="addMoneyIn">
@@ -645,7 +652,7 @@ function lookingBack(b, state) {
           ${EXPENSE_SPANS.map(([id, label]) => `<button type="button" data-action="setExpenseSpan" data-span="${id}" aria-pressed="${id === span}">${label}</button>`).join('')}
         </div></div>
       <div class="grid stats">
-        <div><div class="label">Spent in ${esc(words)}</div><div class="big">${rm(r.spent)}</div>${span === 'month' ? '' : `<p class="note">About ${rm(r.spent / r.months)} a month</p>`}</div>
+        <div><div class="label">Spent in ${esc(words)}</div><div class="big">${rm(r.spent)}</div>${span === 'month' ? '' : `<p class="note">About ${rm(r.spent / r.months)} a month</p>`}${apartNote(b, r.apart)}</div>
         <div><div class="label">Essential</div><div class="big">${rm(r.spent - r.total)}</div><p class="note">${r.essential.length ? esc(r.essential.join(', ')) : 'Nothing marked essential yet'}</p></div>
         <div><div class="label">Could cut</div><div class="big">${rm(r.total)}</div>${span === 'month' ? '' : `<p class="note">About ${rm(r.perMonth)} a month</p>`}</div>
       </div>
@@ -660,16 +667,16 @@ function lookingBack(b, state) {
       ${adviceCard(b.advice)}
     </section>
 
-    ${monthTable(table, words)}`;
+    ${monthTable(table, words, apartNote(b, r.apart))}`;
 }
 
 // What was spent each month, on what. Wide tables scroll sideways inside their card on a phone.
-function monthTable(t, words) {
+function monthTable(t, words, apart = '') {
   if (t.months.length === 0) return '';
   return `
     <section class="card month-table">
       <h2>Month by month</h2>
-      <p class="note">Everything spent in ${esc(words)}, essential included, by category.</p>
+      <p class="note">Everything spent in ${esc(words)}, essential included, by category.</p>${apart}
       <div class="table-scroll" tabindex="0" role="region" aria-label="Spending month by month">
         <table>
           <thead><tr><th scope="col">Category</th>${t.months.map((m) => `<th scope="col">${esc(m.label)}</th>`).join('')}${t.months.length > 1 ? '<th scope="col">Total</th>' : ''}</tr></thead>
@@ -685,7 +692,7 @@ function expensesTab(b, state, isCurrent, spendDay) {
     ${periodNav('budget', b.monthName, isCurrent, 'month')}
     <section class="grid stats" aria-label="Spending this month">
       <div class="card"><div class="label">Spent in ${esc(b.monthName)}</div><div class="big">${rm(b.spent)}</div>
-        <p class="note">${b.hasLimit ? `${Math.round(b.spentPercent)}% of your ${rm(b.limit)} limit` : 'No monthly limit set'}</p></div>
+        <p class="note">${b.hasLimit ? `${Math.round(b.spentPercent)}% of your ${rm(b.limit)} limit` : 'No monthly limit set'}</p>${apartNote(b, b.apartTotal)}</div>
       ${b.hasLimit ? `
       <div class="card"><div class="label">${b.over ? 'Over by' : 'Left'}</div><div class="big">${rm(Math.abs(b.left))}</div><p class="note">with ${b.daysLeft} ${b.daysLeft === 1 ? 'day' : 'days'} to go</p></div>
       <div class="card"><div class="label">Per day to stay inside</div><div class="big">${rm(b.perDay)}</div><p class="note">You have averaged ${rm(b.perDaySoFar)}</p></div>` : ''}
@@ -709,7 +716,7 @@ function expensesTab(b, state, isCurrent, spendDay) {
           <div class="bar-row" data-tip="${esc(c.name)}: ${Math.round(c.percent)}% of its limit">
             <div class="top"><strong>${esc(c.name)}</strong><span>${rm(c.spent)}${c.limit > 0 ? ` <span class="note">of ${rm(c.limit)}</span>` : ''}</span></div>
             ${c.limit > 0 ? bar(c.percent, c.over ? 'warn' : '') : ''}
-            <div class="rowline"><span class="note ${c.over ? 'warn' : ''}">${c.limit <= 0 ? 'No limit' : c.over ? 'Over by ' + rm(c.spent - c.limit) : rm(c.left) + ' left'}</span>
+            <div class="rowline"><span class="note ${c.over ? 'warn' : ''}">${c.apart ? 'Kept apart: not in the totals' : c.limit <= 0 ? 'No limit' : c.over ? 'Over by ' + rm(c.spent - c.limit) : rm(c.left) + ' left'}</span>
               <span><button type="button" class="link essential" data-action="setEssential" data-id="${c.id}" data-essential="${!c.essential}" aria-pressed="${c.essential}">${c.essential ? 'Essential' : 'Mark essential'}</button>
               ${remove('deleteCategory', `data-id="${c.id}" data-confirm="Remove ${esc(c.name)} and all spending in it?"`, `Remove ${c.name}`)}</span></div>
           </div>`).join('')}
