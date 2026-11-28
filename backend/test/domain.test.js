@@ -321,6 +321,25 @@ test('spending spans: this month, 3 months, a year and all time each end with th
   assert.deepEqual([short.year.months, short.year.from, short.year.perMonth], [3, '2026-08-01', 16.67]);
 });
 
+test('a category kept apart (such as fees) is out of the month, the periods and money in, and shown on its own', () => {
+  const categories = [{ id: 1, name: 'Fees', limit: 0, essential: true }, { id: 2, name: 'Food', limit: 300 }, { id: 3, name: 'Rent', limit: 0, essential: true }];
+  const t = (date, categoryId, amount) => ({ date, categoryId, category: categories[categoryId - 1].name, what: categories[categoryId - 1].name, amount });
+  const feb = [t('2026-02-02', 1, 800), t('2026-02-03', 2, 100)];
+  // The month: 100 of the 300 limit is spent, and the 800 in fees is listed apart.
+  const b = budgetSummary({ month: '2026-02', today: '2026-02-14', limit: null, categories, transactions: feb, leaveOut: ['fees'] });
+  assert.deepEqual([b.spent, b.limit, b.left, b.weeks[0].spent, b.verdict], [100, 300, 200, 100, 'On pace']);
+  assert.deepEqual([b.apart, b.apartTotal], [[{ category: 'Fees', amount: 800 }], 800]);
+  assert.deepEqual(b.categories.map((c) => [c.name, c.spent, c.apart]), [['Fees', 800, true], ['Food', 100, false], ['Rent', 0, false]]);
+  // Nothing kept apart: the same numbers as before.
+  assert.deepEqual([budgetSummary({ month: '2026-02', today: '2026-02-14', limit: null, categories, transactions: feb }).spent], [900]);
+  // The periods: fees are not in what was spent, nor named as essential.
+  const s = spendingSpans({ categories, transactions: [t('2026-10-01', 1, 5000), t('2026-10-02', 3, 900), t('2026-10-15', 2, 20)], month: '2026-10', leaveOut: ['Fees'] });
+  assert.deepEqual([s.month.spent, s.month.total, s.month.apart, s.month.essential], [920, 20, 5000, ['Rent']]);
+  // Money in: the part that paid the fees comes off, as it went straight out again.
+  const i = incomeSummary([{ kind: 'in', amount: 6050, date: '2026-10-24', note: 'Money from home' }], '2026-10', 920, 5000);
+  assert.deepEqual([i.total, i.apart, i.net, i.sources], [1050, 5000, 130, [{ source: 'Money from home', amount: 6050 }]]);
+});
+
 test('food periods: today, the week and the month, counting only days with something logged', () => {
   const e = (date, kcal, protein) => ({ date, kcal, protein });
   const log = [e('2026-11-02', 2500, 90), e('2026-11-16', 1800, 120), e('2026-11-17', 1000, 40), e('2026-11-17', 900, 50), e('2026-11-18', 2100, 100), e('2026-11-20', 3000, 10)];
@@ -434,7 +453,7 @@ test('income: money in during the month by source, without moves between your ow
   assert.equal(s.total, 6073.5);
   assert.equal(s.net, 2740.3);
   assert.deepEqual(s.sources, [{ source: 'Money from home', amount: 6050 }, { source: 'Paid back by a friend', amount: 23.5 }]);
-  assert.deepEqual(incomeSummary([], '2026-10', 0), { total: 0, net: 0, sources: [] });
+  assert.deepEqual(incomeSummary([], '2026-10', 0), { total: 0, net: 0, apart: 0, sources: [] });
 });
 
 test('weight: BMI is weight divided by height in metres squared, once a height is set', () => {

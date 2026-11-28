@@ -307,8 +307,15 @@ describe('the year so far', () => {
     b = (await app.call('PUT', '/api/budget/leave-out', { category: 'fees', leaveOut: true })).body;
     assert.deepEqual(b.year.leaveOut, ['Fees']);
     assert.deepEqual([b.year.in.total, b.year.out.total, b.year.left], [200, 20, 180]);
+    // Kept apart from the other budget numbers too: February's spending, money in, the periods and the month table.
+    let feb = (await app.call('GET', '/api/budget?month=2026-02')).body;
+    assert.deepEqual([feb.spent, feb.apartTotal, feb.income.total, feb.income.apart], [0, 800, 200, 800]);
+    assert.deepEqual([feb.spans.month.spent, feb.spans.month.apart, feb.spans.all.essential], [0, 800, []]);
+    assert.equal(feb.byMonth.some((m) => 'Fees' in m.byCategory), false);
     b = (await app.call('PUT', '/api/budget/leave-out', { category: 'Fees', leaveOut: false })).body;
     assert.deepEqual(b.year.leaveOut, []);
+    feb = (await app.call('GET', '/api/budget?month=2026-02')).body;
+    assert.deepEqual([feb.spent, feb.apartTotal, feb.income.total], [800, 0, 1000]);
     assert.equal((await app.call('PUT', '/api/budget/leave-out', { category: 'Nope', leaveOut: true })).status, 400);
     assert.equal((await app.call('PUT', '/api/budget/leave-out', { category: 'Fees', leaveOut: 'yes' })).status, 400);
   });

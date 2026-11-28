@@ -55,22 +55,39 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 // ---------- budget ----------
 
+// Categories kept apart (`leaveOut`, such as tuition paid with money sent only for it) are split off from the
+// rest of the spending, so they do not count in the budget numbers. Names match whatever the case.
+// Returns the spending that counts, and what was kept apart by category, biggest first.
+export function keepApart(transactions, leaveOut = []) {
+  const names = new Set(leaveOut.map((n) => n.toLowerCase()));
+  const isApart = (t) => names.has((t.category ?? '').toLowerCase());
+  const byCategory = new Map();
+  for (const t of transactions.filter(isApart)) byCategory.set(t.category, round2((byCategory.get(t.category) ?? 0) + t.amount));
+  const apart = [...byCategory].map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount);
+  return { kept: transactions.filter((t) => !isApart(t)), apart, apartTotal: round2(apart.reduce((s, c) => s + c.amount, 0)) };
+}
+
 // `categories` have {id, name, limit}; `transactions` have {id, what, amount, date, categoryId, category}.
 // `limit` is the limit for the whole month. When it is not set, the category limits are added up.
-export function budgetSummary({ month, today, limit, categories, transactions }) {
+// Spending in a category kept apart (`leaveOut`) is not counted against the limit; it is listed in `apart`.
+export function budgetSummary({ month, today, limit, categories, transactions, leaveOut = [] }) {
   const { from, to, days } = monthRange(month);
-  const inMonth = transactions.filter((t) => t.date >= from && t.date <= to);
+  const named = new Map(categories.map((c) => [c.id, c.name]));
+  const all = transactions.filter((t) => t.date >= from && t.date <= to);
+  const { kept: inMonth, apart, apartTotal } = keepApart(all.map((t) => ({ ...t, category: t.category ?? named.get(t.categoryId) })), leaveOut);
+  const apartNames = new Set(leaveOut.map((n) => n.toLowerCase()));
+  const isApart = (c) => apartNames.has(c.name.toLowerCase());
 
   // How far through the month we are: 0 before it starts, all of it once it has ended.
   const day = today < from ? 0 : today > to ? days : Number(today.slice(8, 10));
   const daysLeft = days - day;
 
   const perCategory = categories.map((c) => {
-    const spent = round2(inMonth.filter((t) => t.categoryId === c.id).reduce((sum, t) => sum + t.amount, 0));
-    return { id: c.id, name: c.name, limit: c.limit, essential: c.essential === true, spent, left: round2(c.limit - spent), over: c.limit > 0 && spent > c.limit, percent: c.limit > 0 ? spent / c.limit * 100 : 0 };
+    const spent = round2(all.filter((t) => t.categoryId === c.id).reduce((sum, t) => sum + t.amount, 0));
+    return { id: c.id, name: c.name, limit: c.limit, essential: c.essential === true, apart: isApart(c), spent, left: round2(c.limit - spent), over: c.limit > 0 && spent > c.limit, percent: c.limit > 0 ? spent / c.limit * 100 : 0 };
   });
 
-  const total = limit ?? round2(categories.reduce((sum, c) => sum + c.limit, 0));
+  const total = limit ?? round2(categories.filter((c) => !isApart(c)).reduce((sum, c) => sum + c.limit, 0));
   const spent = round2(inMonth.reduce((sum, t) => sum + t.amount, 0));
   const left = round2(total - spent);
   const spentPercent = total > 0 ? spent / total * 100 : 0;
@@ -100,8 +117,8 @@ export function budgetSummary({ month, today, limit, categories, transactions })
     verdict: total <= 0 ? 'No limit set' : over ? 'Over your limit' : ahead ? 'Ahead of pace' : 'On pace',
     tone: over || ahead ? 'warn' : 'good',
     mood: total <= 0 ? 'waiting' : over ? 'panicking' : ahead ? 'stressed' : 'relaxed',
-    categories: perCategory, weeks,
-    recent: inMonth
+    categories: perCategory, weeks, apart, apartTotal,
+    recent: all
   };
 }
 
@@ -256,8 +273,12 @@ export function monthsBetween(first, last) {
 export const SPENDING_SPANS = { month: 1, '3m': 3, year: 12, all: null };
 
 // For each period: everything spent (essential included), and what could be cut.
-// `transactions` must cover everything up to the end of `month`.
-export function spendingSpans({ categories, transactions, month }) {
+// `transactions` must cover everything up to the end of `month`. Categories kept apart (`leaveOut`) count in
+// neither; each period says how much was kept apart in `apart`.
+export function spendingSpans({ categories, transactions: all, month, leaveOut = [] }) {
+  const { kept: transactions } = keepApart(all, leaveOut);
+  const apartNames = new Set(leaveOut.map((n) => n.toLowerCase()));
+  const counted = categories.filter((c) => !apartNames.has(c.name.toLowerCase()));
   const first = transactions.reduce((oldest, t) => (t.date.slice(0, 7) < oldest ? t.date.slice(0, 7) : oldest), month);
   const spans = {};
   for (const [name, length] of Object.entries(SPENDING_SPANS)) {
@@ -266,9 +287,10 @@ export function spendingSpans({ categories, transactions, month }) {
     const from = `${addMonths(month, -(months - 1))}-01`;
     const inside = transactions.filter((t) => t.date >= from);
     spans[name] = {
-      ...reducibleSpending({ categories, transactions: inside, months }),
+      ...reducibleSpending({ categories: counted, transactions: inside, months }),
       from,
-      spent: round2(inside.reduce((sum, t) => sum + t.amount, 0))
+      spent: round2(inside.reduce((sum, t) => sum + t.amount, 0)),
+      apart: keepApart(all.filter((t) => t.date >= from), leaveOut).apartTotal
     };
   }
   return spans;
@@ -293,7 +315,9 @@ export function suggestRegulars(transactions, saved = []) {
 
 // Money that came in during a month: every "in" move except moves between your own accounts.
 // Grouped by where it came from (the note), biggest first. Net is what is left after the month's spending.
-export function incomeSummary(moves, month, spent) {
+// `apart` is what the month spent on categories kept apart (such as tuition): the money that came in for it
+// went straight out again, so it comes off the total, as it does in the year so far. The sources stay as they came.
+export function incomeSummary(moves, month, spent, apart = 0) {
   const { from, to } = monthRange(month);
   const inMonth = moves.filter((m) => m.kind === 'in' && !m.transfer && m.date >= from && m.date <= to);
   const bySource = new Map();
@@ -301,9 +325,9 @@ export function incomeSummary(moves, month, spent) {
     const source = m.note || 'Money in';
     bySource.set(source, round2((bySource.get(source) ?? 0) + m.amount));
   }
-  const total = round2(inMonth.reduce((sum, m) => sum + m.amount, 0));
+  const total = round2(inMonth.reduce((sum, m) => sum + m.amount, 0) - apart);
   return {
-    total, net: round2(total - spent),
+    total, net: round2(total - spent), apart,
     sources: [...bySource].map(([source, amount]) => ({ source, amount })).sort((a, b) => b.amount - a.amount)
   };
 }

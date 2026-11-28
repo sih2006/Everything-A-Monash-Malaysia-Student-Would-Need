@@ -8,7 +8,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { inTransaction } from './db.js';
-import { ACCOUNT_KINDS, WORKOUT_KINDS, accountSummary, addDays, incomeSummary, monthlySpending, spendingSpans, budgetSummary, foodPeriods, foodPlaces, foodSummary, suggestRegulars, suggestMeals, yearMoney, targetsFromGoal, ACTIVITY, FOOD_PRIORITIES, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange } from './domain.js';
+import { ACCOUNT_KINDS, WORKOUT_KINDS, accountSummary, addDays, incomeSummary, keepApart, monthlySpending, spendingSpans, budgetSummary, foodPeriods, foodPlaces, foodSummary, suggestRegulars, suggestMeals, yearMoney, targetsFromGoal, ACTIVITY, FOOD_PRIORITIES, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange } from './domain.js';
 import { EngineMissing } from './engine.js';
 import { HttpError, check, createRouter, readJson, sendJson, sendStatic } from './http.js';
 import { lifeTree } from './life.js';
@@ -225,23 +225,26 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
 
   function budgetFor(month) {
     const { from, to } = monthRange(month);
+    // Categories the user keeps apart (such as tuition) count in none of the budget numbers, only on their own.
+    const leaveOut = store.getSetting('budget.leaveOut', []);
     const summary = budgetSummary({
       month, today: today(),
       limit: store.getSetting('budget.limit', null),
       categories: store.listCategories(),
-      transactions: store.listTransactions(from, to)
+      transactions: store.listTransactions(from, to),
+      leaveOut
     });
     const moves = store.listAccountMoves();
     // Everything spent up to the end of the month shown: the Expenses tab can look back this month, 3 months, a year or all time.
     const upToMonth = store.listTransactions('0000-01-01', to);
-    const spans = spendingSpans({ categories: store.listCategories(), transactions: upToMonth, month });
+    const spans = spendingSpans({ categories: store.listCategories(), transactions: upToMonth, month, leaveOut });
     return {
       ...summary,
-      income: incomeSummary(moves, month, summary.spent),
+      income: incomeSummary(moves, month, summary.spent, summary.apartTotal),
       // "Could cut" on its own looks at the three months up to the one shown, so one odd month does not decide it.
       reducible: spans['3m'],
       spans,
-      byMonth: monthlySpending(upToMonth),
+      byMonth: monthlySpending(keepApart(upToMonth, leaveOut).kept),
       advice: store.getSetting('budget.advice', null),
       // Regular expenses for one-press adding, and ones suggested from the last 90 days of spending.
       regulars: store.getSetting('budget.regulars', []),
