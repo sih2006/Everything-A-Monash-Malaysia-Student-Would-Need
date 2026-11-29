@@ -316,6 +316,15 @@ describe('the year so far', () => {
     assert.deepEqual(b.year.leaveOut, []);
     feb = (await app.call('GET', '/api/budget?month=2026-02')).body;
     assert.deepEqual([feb.spent, feb.apartTotal, feb.income.total], [800, 0, 1000]);
+    // Hidden: out of every number and not shown at all; the money sent for it comes off its source.
+    b = (await app.call('PUT', '/api/budget/hide', { category: 'fees', hidden: true })).body;
+    assert.deepEqual(b.hidden, ['Fees']);
+    feb = (await app.call('GET', '/api/budget?month=2026-02')).body;
+    assert.deepEqual([feb.spent, feb.apartTotal, feb.income.total, feb.income.apart, feb.income.sources[0].amount], [0, 0, 200, 0, 200]);
+    assert.deepEqual([feb.categories.some((c) => c.name === 'Fees'), feb.recent.length, feb.year.leftOut], [false, 0, []]);
+    b = (await app.call('PUT', '/api/budget/hide', { category: 'Fees', hidden: false })).body;
+    assert.deepEqual(b.hidden, []);
+    assert.equal((await app.call('PUT', '/api/budget/hide', { category: 'Fees', hidden: 1 })).status, 400);
     assert.equal((await app.call('PUT', '/api/budget/leave-out', { category: 'Nope', leaveOut: true })).status, 400);
     assert.equal((await app.call('PUT', '/api/budget/leave-out', { category: 'Fees', leaveOut: 'yes' })).status, 400);
   });

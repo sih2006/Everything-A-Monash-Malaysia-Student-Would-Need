@@ -160,6 +160,7 @@ describe('a damaged or edited file', () => {
     const account = (await fresh.call('GET', '/api/budget')).body.money.accounts[0];
     await fresh.call('POST', '/api/budget/regulars', { name: 'Rent', amount: 1200, category, accountId: account.id });
     await fresh.call('PUT', '/api/budget/leave-out', { category, leaveOut: true });
+    await fresh.call('PUT', '/api/budget/hide', { category, hidden: true });
     await fresh.call('PUT', '/api/health/days/2026-11-19', { weightKg: 90 });
     const health = (await fresh.call('GET', '/api/health')).body;
     await fresh.call('PUT', '/api/health/settings', { stepTarget: health.stepTarget, sleepTargetMinutes: health.sleepTargetMinutes, workoutTarget: health.workoutTarget, heightCm: 180, weightGoalKg: 80 });
@@ -169,7 +170,7 @@ describe('a damaged or edited file', () => {
     assert.equal((await fresh.call('POST', '/api/import', file)).status, 200);
     const back = (await fresh.call('GET', '/api/export')).body.settings;
     assert.deepEqual(file.settings['budget.leaveOut'], [category]);
-    for (const key of ['budget.advice', 'budget.regulars', 'budget.leaveOut', 'food.advice', 'food.home', 'food.placeEdits', 'food.kitchen', 'food.preferences', 'food.profile', 'currency.manual']) assert.deepEqual(back[key], file.settings[key], key);
+    for (const key of ['budget.advice', 'budget.regulars', 'budget.leaveOut', 'budget.hidden', 'food.advice', 'food.home', 'food.placeEdits', 'food.kitchen', 'food.preferences', 'food.profile', 'currency.manual']) assert.deepEqual(back[key], file.settings[key], key);
     await fresh.close();
   });
 

@@ -225,34 +225,38 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
 
   function budgetFor(month) {
     const { from, to } = monthRange(month);
-    // Categories the user keeps apart (such as tuition) count in none of the budget numbers, only on their own.
-    const leaveOut = store.getSetting('budget.leaveOut', []);
+    // Categories the user keeps apart (such as rent) count in none of the budget numbers and are shown on their own;
+    // the user can count them again with one press. Hidden ones (such as tuition) count nowhere and are not shown.
+    const hidden = store.getSetting('budget.hidden', []);
+    const isHidden = (name) => hidden.some((h) => h.toLowerCase() === name.toLowerCase());
+    const leaveOut = store.getSetting('budget.leaveOut', []).filter((n) => !isHidden(n));
     const summary = budgetSummary({
       month, today: today(),
       limit: store.getSetting('budget.limit', null),
       categories: store.listCategories(),
       transactions: store.listTransactions(from, to),
-      leaveOut
+      leaveOut, hidden
     });
     const moves = store.listAccountMoves();
     // Everything spent up to the end of the month shown: the Expenses tab can look back this month, 3 months, a year or all time.
     const upToMonth = store.listTransactions('0000-01-01', to);
-    const spans = spendingSpans({ categories: store.listCategories(), transactions: upToMonth, month, leaveOut });
+    const spans = spendingSpans({ categories: store.listCategories(), transactions: upToMonth, month, leaveOut, hidden });
     return {
       ...summary,
-      income: incomeSummary(moves, month, summary.spent, summary.apartTotal),
+      hidden,
+      income: incomeSummary(moves, month, summary.spent, summary.apartTotal, summary.hiddenTotal),
       // "Could cut" on its own looks at the three months up to the one shown, so one odd month does not decide it.
       reducible: spans['3m'],
       spans,
-      byMonth: monthlySpending(keepApart(upToMonth, leaveOut).kept),
+      byMonth: monthlySpending(keepApart(upToMonth, leaveOut, hidden).kept),
       advice: store.getSetting('budget.advice', null),
       // Regular expenses for one-press adding, and ones suggested from the last 90 days of spending.
       regulars: store.getSetting('budget.regulars', []),
-      suggestedRegulars: suggestRegulars(store.listTransactions(addDays(today(), -90), today()), store.getSetting('budget.regulars', [])),
+      suggestedRegulars: suggestRegulars(keepApart(store.listTransactions(addDays(today(), -90), today()), [], hidden).kept, store.getSetting('budget.regulars', [])),
       // Balances are always as they are now, whichever month is being looked at.
       money: accountSummary(store.listAccounts(), moves),
       // Money in and out for the calendar year of the month shown, with the categories the user leaves out.
-      year: yearMoney({ year: month.slice(0, 4), categories: store.listCategories(), transactions: upToMonth.filter((t) => t.date >= `${month.slice(0, 4)}-01-01`), moves: moves.filter((m) => m.date <= to), accounts: store.listAccounts(), leaveOut: store.getSetting('budget.leaveOut', []) })
+      year: yearMoney({ year: month.slice(0, 4), categories: store.listCategories(), transactions: upToMonth.filter((t) => t.date >= `${month.slice(0, 4)}-01-01`), moves: moves.filter((m) => m.date <= to), accounts: store.listAccounts(), leaveOut, hidden })
     };
   }
   const budgetNow = () => budgetFor(today().slice(0, 7));
@@ -309,15 +313,18 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
     return budgetFor(today().slice(0, 7));
   });
 
-  // Categories left out of the year's money in and out, such as tuition paid with money sent for it. Kept by name.
-  route('PUT', '/api/budget/leave-out', ({ body }) => {
+  // A category kept apart (such as rent) is left out of every budget number and shown on its own. Kept by name.
+  // A hidden one (such as tuition paid with money sent only for it) is left out and not shown at all.
+  const categoryList = (key, field) => ({ body }) => {
     const category = store.getCategoryByName(check.text(body.category, 'category', { max: 30 }));
     if (!category) throw new HttpError(400, 'invalid', 'Pick one of your categories.', 'category');
-    if (typeof body.leaveOut !== 'boolean') throw new HttpError(400, 'invalid', 'leaveOut must be true or false.', 'leaveOut');
-    const list = store.getSetting('budget.leaveOut', []).filter((n) => n.toLowerCase() !== category.name.toLowerCase());
-    store.setSetting('budget.leaveOut', body.leaveOut ? [...list, category.name] : list);
+    if (typeof body[field] !== 'boolean') throw new HttpError(400, 'invalid', `${field} must be true or false.`, field);
+    const list = store.getSetting(key, []).filter((n) => n.toLowerCase() !== category.name.toLowerCase());
+    store.setSetting(key, body[field] ? [...list, category.name] : list);
     return budgetFor(today().slice(0, 7));
-  });
+  };
+  route('PUT', '/api/budget/hide', categoryList('budget.hidden', 'hidden'));
+  route('PUT', '/api/budget/leave-out', categoryList('budget.leaveOut', 'leaveOut'));
 
   // Regular expenses: a name, an amount, a category and the account it is usually paid from.
   const regularFrom = (body) => {
@@ -828,7 +835,7 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       };
     }
     if (s['budget.limit'] !== undefined) settings['budget.limit'] = maybe(s['budget.limit'], 'limit', { min: 0, max: 1e7 });
-    if (Array.isArray(s['budget.leaveOut'])) settings['budget.leaveOut'] = s['budget.leaveOut'].slice(0, 30).map((n) => check.text(n, 'leaveOut', { max: 30 }));
+    for (const key of ['budget.leaveOut', 'budget.hidden']) if (Array.isArray(s[key])) settings[key] = s[key].slice(0, 30).map((n) => check.text(n, key, { max: 30 }));
     if (s['food.targets']) {
       settings['food.targets'] = {
         kcal: check.number(s['food.targets'].kcal, 'targetKcal', { min: 0, max: 10000 }),

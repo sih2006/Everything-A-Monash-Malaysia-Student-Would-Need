@@ -340,6 +340,27 @@ test('a category kept apart (such as fees) is out of the month, the periods and 
   assert.deepEqual([i.total, i.apart, i.net, i.sources], [1050, 5000, 130, [{ source: 'Money from home', amount: 6050 }]]);
 });
 
+test('a hidden category (such as tuition) counts nowhere and is not shown; the money sent for it comes off its source', () => {
+  const categories = [{ id: 1, name: 'Fees', limit: 0, essential: true }, { id: 2, name: 'Food', limit: 300 }, { id: 3, name: 'Rent', limit: 0, essential: true }];
+  const t = (date, categoryId, amount) => ({ date, categoryId, category: categories[categoryId - 1].name, what: categories[categoryId - 1].name, amount });
+  const feb = [t('2026-02-01', 3, 900), t('2026-02-02', 1, 800), t('2026-02-03', 2, 100)];
+  // Fees hidden, rent kept apart: only the 100 on food counts; rent is listed apart; fees appear nowhere.
+  const b = budgetSummary({ month: '2026-02', today: '2026-02-14', limit: null, categories, transactions: feb, leaveOut: ['Rent'], hidden: ['fees'] });
+  assert.deepEqual([b.spent, b.apart, b.apartTotal], [100, [{ category: 'Rent', amount: 900 }], 900]);
+  assert.deepEqual(b.categories.map((c) => c.name), ['Food', 'Rent']);
+  assert.deepEqual(b.recent.map((x) => x.category), ['Rent', 'Food']);
+  // The periods: hidden fees are neither spent nor counted as kept apart.
+  const s = spendingSpans({ categories, transactions: feb, month: '2026-02', hidden: ['Fees'] });
+  assert.deepEqual([s.month.spent, s.month.apart, s.month.essential], [1000, 0, ['Rent']]);
+  // Money in: the hidden 800 comes off the biggest source, with no line of its own.
+  const moves = [{ kind: 'in', amount: 1500, date: '2026-02-01', note: 'Money from home' }, { kind: 'in', amount: 20, date: '2026-02-05', note: 'Refund' }];
+  const i = incomeSummary(moves, '2026-02', 100, 900, 800);
+  assert.deepEqual([i.total, i.apart, i.sources], [-180, 900, [{ source: 'Money from home', amount: 700 }, { source: 'Refund', amount: 20 }]]);
+  // The year: the same. Rent is kept apart and named; fees are not named anywhere.
+  const y = yearMoney({ year: '2026', categories, transactions: feb, moves, leaveOut: ['Rent'], hidden: ['Fees'] });
+  assert.deepEqual([y.in.sources[0], y.leftOut, y.leftOutTotal, y.in.total, y.out.total], [{ source: 'Money from home', amount: 700 }, [{ category: 'Rent', amount: 900 }], 900, -180, 100]);
+});
+
 test('food periods: today, the week and the month, counting only days with something logged', () => {
   const e = (date, kcal, protein) => ({ date, kcal, protein });
   const log = [e('2026-11-02', 2500, 90), e('2026-11-16', 1800, 120), e('2026-11-17', 1000, 40), e('2026-11-17', 900, 50), e('2026-11-18', 2100, 100), e('2026-11-20', 3000, 10)];
