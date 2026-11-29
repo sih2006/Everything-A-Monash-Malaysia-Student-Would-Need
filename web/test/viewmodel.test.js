@@ -547,6 +547,20 @@ test('export hands back the file; import refuses text that is not an export and 
   assert.equal(vm.state.notice, 'Your data was loaded from the file.');
 });
 
+test('a category can be kept apart, counted again, hidden and shown again', async () => {
+  const sent = [];
+  const answer = (name) => (...args) => { sent.push([name, ...args]); return Promise.resolve(budget()); };
+  const { vm } = setup({ setLeaveOut: answer('setLeaveOut'), setHidden: answer('setHidden') });
+  await vm.load();
+  await vm.setLeaveOut('Rent', true);
+  assert.equal(vm.state.notice, 'Rent is kept apart from the budget numbers.');
+  await vm.setLeaveOut('Rent', false);
+  await vm.setHidden('Tuition', true);
+  assert.equal(vm.state.notice, 'Tuition is hidden from the budget.');
+  await vm.setHidden('Tuition', false);
+  assert.deepEqual(sent, [['setLeaveOut', 'Rent', true], ['setLeaveOut', 'Rent', false], ['setHidden', 'Tuition', true], ['setHidden', 'Tuition', false]]);
+});
+
 test('accounts: the balance overwrite, money in, and moving money send clean numbers', async () => {
   const sent = [];
   const answer = (name) => (...args) => { sent.push([name, ...args]); return Promise.resolve(budget()); };

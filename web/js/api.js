@@ -81,6 +81,7 @@ export function createApi({ fetchImpl = (...args) => fetch(...args), getToken = 
     setManualRate: (code, myrPerUnit) => put('/api/currency/manual', { code, myrPerUnit }),
     saveAdvice: (text, by) => put('/api/budget/advice', { text, by }),
     setLeaveOut: (category, leaveOut) => put('/api/budget/leave-out', { category, leaveOut }),
+    setHidden: (category, hidden) => put('/api/budget/hide', { category, hidden }),
     deleteCategory: (id) => remove(`/api/budget/categories/${id}`),
     addSpending: (entry) => post('/api/transactions', entry),
     deleteSpending: (id) => remove(`/api/transactions/${id}`),

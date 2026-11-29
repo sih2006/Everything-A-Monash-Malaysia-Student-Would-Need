@@ -388,6 +388,20 @@ function apartNote(b, amount) {
   return amount ? `<p class="note">Not counting ${names} (${rm(amount)}).</p>` : '';
 }
 
+// One switch per essential category (such as rent): pressed means it counts in the budget numbers.
+// Hidden categories never show here.
+function countSwitches(b) {
+  const fixed = (b.categories ?? []).filter((c) => c.essential);
+  if (fixed.length === 0) return '';
+  return `
+    <div class="row count-switch">
+      <span class="note">Count in the numbers:</span>
+      <div class="seg" role="group" aria-label="Count fixed costs in the numbers">
+        ${fixed.map((c) => `<button type="button" data-action="setLeaveOut" data-category="${esc(c.name)}" data-leave="${!c.apart}" aria-pressed="${!c.apart}">${esc(c.name)}</button>`).join('')}
+      </div>
+    </div>`;
+}
+
 // The year so far: money in and out, without the categories left out (such as tuition) and without what friends paid back.
 function yearCard(b) {
   const y = b.year;
@@ -423,10 +437,12 @@ function yearCard(b) {
           ${y.paidBack ? `<p class="note">Your own day-to-day spending: <strong>${rm(y.out.ownEveryday)}</strong>.</p>` : ''}
         </div>
       </div>
-      <p class="note">Moves between your own accounts are not counted. ${y.leftOutTotal ? `${leftOutWords} (${rm(y.leftOutTotal)}) is left out of both sides, because the money sent for it went straight out again. ` : ''}Money in noted "Paid back" is taken off both sides: it was your money coming back.</p>
-      ${fold('leave-out', 'Keep a category apart', `
-        <p class="note">For example tuition paid with money sent only for it. A category kept apart is left out of every budget number (spending, money in, Could cut, the year) and shown on its own. Your account balances do not change.</p>
-        <ul class="list">${b.categories.map((c) => { const out = y.leaveOut.includes(c.name); return `<li><span>${esc(c.name)}</span><span class="end"><button type="button" class="link" data-action="setLeaveOut" data-category="${esc(c.name)}" data-leave="${!out}" aria-pressed="${out}">${out ? 'Kept apart' : 'Keep apart'}</button></span></li>`; }).join('')}</ul>`)}
+      <p class="note">Moves between your own accounts are not counted. ${y.leftOutTotal ? `${leftOutWords} (${rm(y.leftOutTotal)}) is kept apart, so it is taken off both sides. ` : ''}Money in noted "Paid back" is taken off both sides: it was your money coming back.</p>
+      ${fold('leave-out', 'Keep apart or hide a category', `
+        <p class="note"><strong>Keep apart</strong> (such as rent): left out of every budget number and shown on its own. Turn it back on with one press. <strong>Hide</strong> (such as tuition paid with money sent only for it): left out and not shown at all; the money sent for it comes off what came in. Your account balances never change.</p>
+        <ul class="list">${b.categories.map((c) => { const out = y.leaveOut.includes(c.name); return `<li><span>${esc(c.name)}</span><span class="end"><button type="button" class="link" data-action="setLeaveOut" data-category="${esc(c.name)}" data-leave="${!out}" aria-pressed="${out}">${out ? 'Kept apart' : 'Keep apart'}</button>
+          <button type="button" class="link" data-action="setHidden" data-category="${esc(c.name)}" data-hide="true">Hide</button></span></li>`; }).join('')}
+          ${(b.hidden ?? []).map((name) => `<li class="dim"><span>${esc(name)} · hidden</span><span class="end"><button type="button" class="link" data-action="setHidden" data-category="${esc(name)}" data-hide="false">Show again</button></span></li>`).join('')}</ul>`)}
     </section>`;
 }
 
@@ -443,6 +459,7 @@ function overviewTab(b, state) {
       </ul>
       <p class="note">Pick an account to see its history and change it.</p>
     </section>` : ''}
+    ${countSwitches(b)}
     ${yearCard(b)}
     <section class="grid stats" aria-label="This month">
       <div class="card"><div class="label">Money in, ${esc(b.monthName)}</div><div class="big">${rm(b.income?.total ?? 0)}</div>${apartNote(b, b.income?.apart)}</div>
@@ -690,6 +707,7 @@ function monthTable(t, words, apart = '') {
 function expensesTab(b, state, isCurrent, spendDay) {
   return `
     ${periodNav('budget', b.monthName, isCurrent, 'month')}
+    ${countSwitches(b)}
     <section class="grid stats" aria-label="Spending this month">
       <div class="card"><div class="label">Spent in ${esc(b.monthName)}</div><div class="big">${rm(b.spent)}</div>
         <p class="note">${b.hasLimit ? `${Math.round(b.spentPercent)}% of your ${rm(b.limit)} limit` : 'No monthly limit set'}</p>${apartNote(b, b.apartTotal)}</div>

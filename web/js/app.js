@@ -161,6 +161,7 @@ const COMMANDS = {
   showAccount: (f, d) => vm.showAccount(d.group, Number(d.id)),
   setEssential: (f, d) => vm.setEssential(Number(d.id), d.essential === 'true'),
   setLeaveOut: (f, d) => vm.setLeaveOut(d.category, d.leave === 'true'),
+  setHidden: (f, d) => vm.setHidden(d.category, d.hide === 'true'),
   saveAdvice: (f) => vm.saveAdvice(f.text),
   exportData: async () => { const file = await vm.exportData(); if (file) download(file); },
   importData: async (f) => vm.importData(await readText(f.file)),
