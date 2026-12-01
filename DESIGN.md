@@ -102,6 +102,9 @@ Each is a small function in [web/js/views/parts.js](web/js/views/parts.js) or a 
 | Column chart | `columns(rows, max, target, format, tip)` | One column per day, a dashed target line. |
 | Line chart | `trendChart(points, goal, format)` | Values labelled on the points, a dashed goal line. |
 | Map stop | `.pin`, `.pin.done`, `.pin.now`, `.pin.goal` | See the map in `web/js/views/mapView.js`. |
+| Check list row | `.check-row`, `.check`, `.pip` | A tick box with a leaf-cornered box, or numbered circles for counted sets (dashed = to do). In `web/css/health.css`. |
+| Status window | `.status-window`, `.sw-row` | The Health stats: the ink colour as the ground, mango corner brackets, a level and one row per stat. A stat not measured yet has a dashed label. |
+| Technique guide | `details.technique` | A folded card: steps in numbered circles, cues, mistakes marked with a cross, safety in a warning box, and links out. |
 
 ## Words
 

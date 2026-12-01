@@ -78,6 +78,20 @@ The owner's real data (the transcript, bank statements, the e-wallet record, hei
 
 Also fixed: a backup now keeps the budget and food advice, the kitchen and rates typed by hand. Before, loading a backup dropped them.
 
+### v0.5 so far: training plan (branch `feat/health-system`)
+
+| Part | What it does | Tests |
+|---|---|---|
+| Four Health tabs | Tracker, Physical (Plan, Techniques, Equipment, Log), Mental (Plan, Techniques), Stats | View-model and presenter tests; every tab rendered against the real server |
+| The plan | The owner's one-month home plan as data in `backend/src/training.js`; Day 1 is chosen by the user | Rule tests with a worked example |
+| Daily check list | Ticks and push-up set counts by day, the week, the streak, never miss twice | Rule, API and view-model tests |
+| Technique guides | About 30 guides (exercises, stretches, boxing, mental) with steps, cues, mistakes, safety and links | Rendered; links picked from search results, not opened one by one |
+| Equipment | Tick boxes like the kitchen; exercises that need missing equipment are marked | API and view-model tests |
+| Status window | Level and eight stats from tests and ticks, old bests, test history | Rule, API and presenter tests |
+| Map | The Health path shows the plan's progress and opens each tab | Rendered, not checked in a browser |
+
+Backups keep the ticks, tests and plan settings. The owner's history and body notes are not in the code; the start day, equipment, old bests and first numbers are only in the local database.
+
 ### Started for v0.8: the Android app
 
 A Kotlin and Jetpack Compose app with the C++ core built in through the NDK ([ADR-0007](../adr/0007-native-android-app.md)). It runs the engine and shows its report. It builds into an APK, but it has **not run** on a phone or the emulator yet. To try it: open `android/` in Android Studio, start the emulator, and tap "Allow" when it asks about debugging.

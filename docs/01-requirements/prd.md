@@ -100,6 +100,13 @@ Added on 17 and 18 November 2026, from what the owner asked for. Written after t
 | HEA-07 | The user logs body weight and sees the 30-day change against a goal weight they set. With a height, the app shows BMI. | Should | 0.3 | Built, tested |
 | HEA-08 | The user logs water against a daily target. | Could | 0.3 | Built, tested |
 | HEA-09 | A workout has a kind and a length, and exercises with sets, reps and weight. The app shows the best lift for each exercise. | Should | 0.3 | Built, tested |
+| HEA-10 | Health has four tabs: Tracker (the day), Physical, Mental and Stats. Physical has Plan, Techniques, Equipment and Log; Mental has Plan and Techniques. The open tab is remembered. | Must | 0.5 | Built, tested |
+| HEA-11 | The user's one-month home training plan is shown in full: the day, the weekly split, each session, the ab circuit, push-up sets by week, flexibility, harder versions, training while sore, and rules. The user picks Day 1; the app says which day and week it is and what today's session is. | Must | 0.5 | Built, tested |
+| HEA-12 | Each day has a check list from the plan (main session, ab circuit, push-up sets counted one by one, flexibility, food, optional recovery, and three mental habits). The app shows the week, the streak, and "never miss twice" when yesterday was missed. | Must | 0.5 | Built, tested |
+| HEA-13 | Every exercise and mental technique in the plan has a guide in the app: what it works, the steps, what to keep in mind, common mistakes and safety, with links to an article or video for more. The plan and the check list open the guide. | Must | 0.5 | Built. Links not checked one by one |
+| HEA-14 | The user ticks the training equipment they have, as with the kitchen; the plan and guides mark exercises that need something missing. | Should | 0.5 | Built, tested |
+| HEA-15 | A status window shows a level and eight stats: five from fitness tests (push-ups, jump rope, bat swings, wall sit, plank) and three from the last 30 days of ticks (flexibility, discipline, mind). Each stat says how it is worked out. Old bests can be added and show next to each stat. | Should | 0.5 | Built, tested |
+| HEA-16 | The Health path on the Map shows the plan's progress and opens each Health tab. | Could | 0.5 | Built. Checked by rendering, not in a browser |
 
 ## The map
 

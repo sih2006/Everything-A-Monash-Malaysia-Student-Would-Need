@@ -106,6 +106,17 @@ erDiagram
     int reps
     real weight_kg
   }
+  plan_checks {
+    text day PK
+    text item PK
+    int count
+  }
+  fitness_tests {
+    int id PK
+    text done_on
+    text test
+    real value
+  }
   settings {
     text key PK
     text value "JSON"
@@ -117,7 +128,7 @@ Notes:
 - **Nothing worked out is stored.** GPA, verdicts, totals and summaries are calculated when asked for. So they can never be out of step with the marks.
 - **Deleting a unit deletes its assessments.** Deleting a budget category deletes its spending. The database enforces this (`ON DELETE CASCADE`).
 - **Days are text** in the form `YYYY-MM-DD`, worked out in Malaysian time. Text in that form sorts and compares correctly.
-- **`settings` keys:** `academics.currentTerm`, `academics.margin`, `academics.goal`, `academics.termDates`, `budget.limit`, `budget.advice`, `budget.regulars` (regular expenses: name, amount, category, account name), `budget.leaveOut` (category names kept apart from every budget number, such as rent), `budget.hidden` (category names hidden from the budget completely, such as tuition), `currency.rates` (the last rates fetched, "1 MYR = x"), `currency.manual` (rates typed by hand, "1 x = y MYR"), `food.targets`, `food.advice`, `food.home` (the centre of the places map: latitude and longitude; only in the local database), `food.placeEdits` (places the owner moved or hid, by name), `food.kitchen` (equipment and ingredients the user has), `food.preferences` (foods not eaten, and the priority), `food.profile` (age, sex, activity and weeks from the goal card), `health.targets`.
+- **`settings` keys:** `academics.currentTerm`, `academics.margin`, `academics.goal`, `academics.termDates`, `budget.limit`, `budget.advice`, `budget.regulars` (regular expenses: name, amount, category, account name), `budget.leaveOut` (category names kept apart from every budget number, such as rent), `budget.hidden` (category names hidden from the budget completely, such as tuition), `currency.rates` (the last rates fetched, "1 MYR = x"), `currency.manual` (rates typed by hand, "1 x = y MYR"), `food.targets`, `food.advice`, `food.home` (the centre of the places map: latitude and longitude; only in the local database), `food.placeEdits` (places the owner moved or hid, by name), `food.kitchen` (equipment and ingredients the user has), `food.preferences` (foods not eaten, and the priority), `food.profile` (age, sex, activity and weeks from the goal card), `health.targets`, `fitness` (the training plan's start day, the equipment the user has, and old bests for the tests; only in the local database).
 - **An account's balance is not stored.** It is worked out from its moves, by day and then in the order entered. A `set` move means "it held exactly this much on this day": moves before it stop counting. A move between two of your own accounts is marked `transfer`, so it is never income or spending.
 - **There is one user**, so no table has a user column. Adding more users means adding one to every table (see section 4).
 - **Changes to the layout** are added as a new step at the end of `MIGRATIONS` in `backend/src/db.js`. The database remembers which steps it has run.
@@ -218,7 +229,11 @@ A change to grades returns the whole new grades report, so the screen can redraw
 
 | Method and address | Body | What it does |
 |---|---|---|
-| `GET /api/health?date=YYYY-MM-DD` | | The week that holds the day |
+| `GET /api/health?date=YYYY-MM-DD` | | The week that holds the day. Also `fitness` (where the day is in the training plan, its check list, the streak, the stats and level, and the tests), `fitnessSetup` (start day, equipment, old bests) and `guide` (the plan and the technique guides from `backend/src/training.js`) |
+| `PUT /api/fitness/checks/:day` | `item`, `count` | Ticks an item of the day's check list. Push-up sets are a count up to 10; 0 clears. Never a future day |
+| `POST /api/fitness/tests` | `test`, `value`, `date` | Saves a fitness test: `pushups`, `rope`, `swings` (counts) or `wallsit`, `plank` (seconds) |
+| `DELETE /api/fitness/tests/:id` | | Removes a test |
+| `PUT /api/fitness/settings` | any of `start`, `gear`, `pastBest` | The plan's Day 1 (or `null`), the equipment ticked (known names only), and old bests by test. What is not sent is kept |
 | `PUT /api/health/settings` | `stepTarget`, `sleepTargetMinutes`, `workoutTarget` | Sets the targets |
 | `PUT /api/health/settings` (more) | also `waterTarget` (ml), `weightGoalKg`, `heightCm` | Water target, goal weight and height (for BMI) |
 | `PUT /api/health/days/:day` | any of `steps`, `sleepMinutes`, `restingHr`, `weightKg`, `waterMl` | Saves a day. Values left out are kept |
