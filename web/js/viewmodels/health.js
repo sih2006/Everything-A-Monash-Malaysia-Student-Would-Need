@@ -46,22 +46,23 @@ export function techniqueGroups(guide, area, gear = []) {
   })).filter((g) => g.techniques.length);
 }
 
-// The status window rows. A measured stat shows how it was measured and what changed. The bar fills
-// towards your old record when there is one, or else towards the highest stat you have now.
+// The status window rows. Stats are small and earned, so each row says what the next point needs,
+// and its bar shows how close you are to it.
 export function statRows(f) {
-  const top = Math.max(10, ...f.stats.map((s) => s.points));
   return f.stats.map((s) => {
     const parts = [];
     if (s.from === 'test') {
-      if (!s.measured) parts.push(`Not tested yet: record "${s.testName}" below`);
+      if (!s.measured) parts.push(`Not tested yet. The first point is at ${s.steps[0]} ${s.unit}`);
       else {
         parts.push(`Best: ${s.best} ${s.unit}`);
+        parts.push(s.next === null ? 'every step reached' : `next point at ${s.next} ${s.unit}`);
         if (s.gained > 0) parts.push(`+${s.gained} since your first test`);
       }
-      if (s.pastPoints !== null) parts.push(`old record ${s.pastPoints}`);
-    } else parts.push('from the last 30 days');
-    const goal = s.pastPoints ?? top;
+      if (s.pastPoints !== null) parts.push(`old record: ${s.pastBest} ${s.unit} (${s.id} ${s.pastPoints})`);
+    } else {
+      parts.push(`${s.count} ${s.count === 1 ? 'day' : 'days'} so far · ${s.next - s.count} more for the next point`);
+    }
     return { id: s.id, name: s.name, points: s.points, gained: s.gained, note: parts.join(' · '), how: s.how, why: s.why,
-      percent: goal > 0 ? Math.min(100, s.points / goal * 100) : 0, record: s.pastPoints !== null, measured: s.measured };
+      percent: s.percent, measured: s.measured };
   });
 }

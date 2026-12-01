@@ -46,14 +46,16 @@ test('techniques come in their groups, with missing equipment and where the plan
   assert.deepEqual(techniqueGroups(guide, 'mental').map((g) => g.techniques.length), [1]);
 });
 
-test('stat rows: the bar fills towards your old record, or else towards your highest stat', () => {
-  const stat = (over) => ({ from: 'test', points: 0, gained: 0, measured: true, pastPoints: null, best: null, unit: 'reps', testName: 'Push-ups in a row', how: '', why: '', ...over });
+test('stat rows say what the next point needs', () => {
+  const stat = (over) => ({ from: 'test', points: 0, gained: 0, measured: true, pastPoints: null, pastBest: null, best: null, unit: 'reps', steps: [10, 20, 30], next: 10, percent: 0, ...over });
   const rows = statRows(fitness({ stats: [
-    stat({ id: 'STR', name: 'Strength', points: 20, gained: 4, best: 20, pastPoints: 40 }),
-    stat({ id: 'COR', name: 'Core', points: 0, measured: false, testName: 'Plank' }),
-    { id: 'DIS', name: 'Discipline', from: 'checks', points: 5, gained: null, measured: true, pastPoints: null }
+    stat({ id: 'STR', name: 'Strength', points: 2, gained: 1, best: 23, next: 30, percent: 30, pastBest: 35, pastPoints: 3 }),
+    stat({ id: 'COR', name: 'Core', measured: false, unit: 'seconds', steps: [60, 90] }),
+    stat({ id: 'AGI', name: 'Agility', points: 3, best: 31, next: null, percent: 100 }),
+    { id: 'DIS', name: 'Discipline', from: 'checks', points: 1, count: 9, next: 14, percent: 28.6, gained: null, measured: true, pastPoints: null }
   ] }));
-  assert.deepEqual([rows[0].percent, rows[0].note], [50, 'Best: 20 reps · +4 since your first test · old record 40']);
-  assert.match(rows[1].note, /Not tested yet: record "Plank"/);
-  assert.deepEqual([rows[2].percent, rows[2].note], [25, 'from the last 30 days']);   // 5 of the highest stat, 20
+  assert.deepEqual([rows[0].percent, rows[0].note], [30, 'Best: 23 reps · next point at 30 reps · +1 since your first test · old record: 35 reps (STR 3)']);
+  assert.equal(rows[1].note, 'Not tested yet. The first point is at 60 seconds');
+  assert.equal(rows[2].note, 'Best: 31 reps · every step reached');
+  assert.equal(rows[3].note, '9 days so far · 5 more for the next point');
 });

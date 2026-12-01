@@ -304,7 +304,7 @@ describe('the training plan', () => {
     assert.equal(h.fitness.checklist.find((c) => c.id === 'pushups').count, 0);
     h = (await app.call('POST', '/api/fitness/tests', { test: 'pushups', value: 21, date: '2026-11-18' })).body;
     const str = h.fitness.stats.find((s) => s.id === 'STR');
-    assert.deepEqual([str.points, str.pastPoints], [21, 40]);
+    assert.deepEqual([str.points, str.next, str.pastPoints], [2, 30, 4]);   // steps 10, 20, 30, 40: 21 reaches two, 40 reaches four
     h = (await app.call('DELETE', `/api/fitness/tests/${h.fitness.tests[0].id}`)).body;
     assert.equal(h.fitness.tests.length, 0);
     // Wrong input is refused with a reason.

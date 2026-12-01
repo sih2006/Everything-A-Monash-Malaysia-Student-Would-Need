@@ -332,8 +332,8 @@ function stats(h) {
       <header class="sw-head">
         <p class="sw-tag">Status</p>
         <h2 id="sw-title"><span class="sw-level">Lv. ${f.level}</span> <span class="sw-title">${esc(f.title)}</span></h2>
-        <p class="sw-sub">${f.total} points · ${f.pointsToNext} to level ${f.level + 1}</p>
-        ${bar((10 - f.pointsToNext) * 10)}
+        <p class="sw-sub">${f.total} stat ${f.total === 1 ? 'point' : 'points'} · ${f.pointsToNext} more for level ${f.level + 1}</p>
+        ${bar(f.levelPercent)}
       </header>
       <ul class="sw-stats">
         ${rows.map((r) => `
@@ -376,9 +376,9 @@ function stats(h) {
     <section class="card">
       <h2>How the stats work</h2>
       ${table('How each stat is worked out', ['Stat', 'Comes from', 'What it means'], rows.map((r) => `<tr><th scope="row">${esc(r.id)} · ${esc(r.name)}</th><td>${esc(r.how)}</td><td>${esc(r.why)}</td></tr>`))}
-      <p class="note">Your level is 1, plus 1 for every 10 points across all eight stats. Titles: ${g.titles.map(([lv, name]) => `${esc(name)} (level ${lv})`).join(', ')}.</p>
+      <p class="note">Stats stay small on purpose: every point is earned. Each bar shows how close the next point is. Your level is 1, plus 1 for every ${g.levelEvery} stat points. Titles: ${g.titles.map(([lv, name]) => `${esc(name)} (level ${lv})`).join(', ')}.</p>
       ${fold('past-best', 'Your old records', `
-        <p class="note">Your best from before, if you remember it. It shows next to each stat, and the bar fills towards it.</p>
+        <p class="note">Your best from before, if you remember it. It shows next to each stat as the level it would give, so you can see what you are working back to.</p>
         <form class="form" data-action="saveFitnessPlan">
           ${g.tests.map((t) => field(`${t.name} (${t.unit})`, `past:${t.id}`, `inputmode="decimal" value="${h.fitnessSetup.pastBest[t.id] ?? ''}"`)).join('')}
           <button class="btn primary" type="submit">Save old records</button>

@@ -145,28 +145,33 @@ export const CHECKS = [
 // ---------- tests and stats ----------
 
 // Measured on Day 0 and on the last Sunday, and any time in between.
+// Stats are small and hard to earn: a test stat goes up by 1 only when your best reaches the next step.
+// The steps get further apart, so each point means more than the one before.
 export const TESTS = [
-  { id: 'pushups', name: 'Push-ups in a row', unit: 'reps', stat: 'STR', per: 1 },
-  { id: 'rope', name: 'Jump rope without stopping', unit: 'jumps', stat: 'STA', per: 5 },
-  { id: 'swings', name: 'Bat swings in a row', unit: 'swings', stat: 'AGI', per: 5 },
-  { id: 'wallsit', name: 'Wall sit', unit: 'seconds', stat: 'VIT', per: 3 },
-  { id: 'plank', name: 'Plank', unit: 'seconds', stat: 'COR', per: 3 }
+  { id: 'pushups', name: 'Push-ups in a row', unit: 'reps', stat: 'STR', steps: [10, 20, 30, 40, 50, 65, 80, 100] },
+  { id: 'rope', name: 'Jump rope without stopping', unit: 'jumps', stat: 'STA', steps: [100, 200, 300, 500, 750, 1000, 1500, 2000] },
+  { id: 'swings', name: 'Bat swings in a row', unit: 'swings', stat: 'AGI', steps: [100, 200, 300, 400, 500, 750, 1000] },
+  { id: 'wallsit', name: 'Wall sit', unit: 'seconds', stat: 'VIT', steps: [60, 90, 120, 180, 240, 300] },
+  { id: 'plank', name: 'Plank', unit: 'seconds', stat: 'COR', steps: [60, 90, 120, 180, 240, 300] }
 ];
 
-// The status window. Each stat comes from one thing you measure or do; how is said in `how`.
+// The status window. A test stat earns 1 point at each step of its test. A habit stat earns 1 point for every
+// full week of days done (7 days, not in a row), counted from the start and never lost.
+export const HABIT_DAYS = 7;
 export const STATS = [
-  { id: 'STR', name: 'Strength', from: 'test', test: 'pushups', how: '1 point for each push-up in a row, from your best test.', why: 'Raw pushing strength in your chest, shoulders and arms.' },
-  { id: 'STA', name: 'Stamina', from: 'test', test: 'rope', how: '1 point for every 5 jumps without stopping.', why: 'How long you keep going before you have to stop. Heart and lungs.' },
-  { id: 'AGI', name: 'Agility', from: 'test', test: 'swings', how: '1 point for every 5 bat swings in a row.', why: 'Fast, repeated rotation: hips, core and shoulders working together.' },
-  { id: 'VIT', name: 'Vitality', from: 'test', test: 'wallsit', how: '1 point for every 3 seconds of wall sit.', why: 'Leg endurance. Legs carry everything else, and they are a weak area.' },
-  { id: 'COR', name: 'Core', from: 'test', test: 'plank', how: '1 point for every 3 seconds of plank.', why: 'A stiff, strong middle. It protects your back and passes power from legs to arms.' },
-  { id: 'FLX', name: 'Flexibility', from: 'checks', check: 'flex', how: '1 point for each day you did the flexibility routine in the last 30 days.', why: 'Range of movement. It comes from doing it often, not from doing it hard.' },
-  { id: 'DIS', name: 'Discipline', from: 'checks', check: 'main', how: '1 point for each day you did the main session in the last 30 days.', why: 'Showing up. The most important stat this month.' },
-  { id: 'MND', name: 'Mind', from: 'mental', how: '1 point for each day in the last 30 with at least 2 of the 3 mental habits done.', why: 'Calm, sleep and honest tracking: what keeps the rest going.' }
+  { id: 'STR', name: 'Strength', from: 'test', test: 'pushups', why: 'Raw pushing strength in your chest, shoulders and arms.' },
+  { id: 'STA', name: 'Stamina', from: 'test', test: 'rope', why: 'How long you keep going before you have to stop. Heart and lungs.' },
+  { id: 'AGI', name: 'Agility', from: 'test', test: 'swings', why: 'Fast, repeated rotation: hips, core and shoulders working together.' },
+  { id: 'VIT', name: 'Vitality', from: 'test', test: 'wallsit', why: 'Leg endurance. Legs carry everything else, and they are a weak area.' },
+  { id: 'COR', name: 'Core', from: 'test', test: 'plank', why: 'A stiff, strong middle. It protects your back and passes power from legs to arms.' },
+  { id: 'FLX', name: 'Flexibility', from: 'checks', check: 'flex', did: 'did the flexibility routine', why: 'Range of movement. It comes from doing it often, not from doing it hard.' },
+  { id: 'DIS', name: 'Discipline', from: 'checks', check: 'main', did: 'did the main session', why: 'Showing up. The most important stat.' },
+  { id: 'MND', name: 'Mind', from: 'mental', did: 'did at least 2 of the 3 mental habits', why: 'Calm, sleep and honest tracking: what keeps the rest going.' }
 ];
 
-// The level is 1, plus 1 for every 10 points across all stats. Titles are just for fun.
-export const TITLES = [[1, 'Returning trainee'], [5, 'Apprentice'], [10, 'Fighter'], [15, 'Veteran'], [20, 'Elite'], [30, 'Master']];
+// The level is 1, plus 1 for every 3 stat points. Titles are just for fun.
+export const LEVEL_EVERY = 3;
+export const TITLES = [[1, 'Returning trainee'], [3, 'Apprentice'], [5, 'Fighter'], [8, 'Veteran'], [12, 'Elite'], [16, 'Master']];
 
 // ---------- technique guides ----------
 

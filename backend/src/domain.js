@@ -7,7 +7,7 @@
 //
 // (The grade rules are not here. They live in the C++ core.)
 
-import { CHECKS, PLAN_DAYS, PLAN_WEEKS, PUSHUP_LADDER, SESSIONS, SPLIT, STATS, TESTS, TITLES } from './training.js';
+import { CHECKS, HABIT_DAYS, LEVEL_EVERY, PLAN_DAYS, PLAN_WEEKS, PUSHUP_LADDER, SESSIONS, SPLIT, STATS, TESTS, TITLES } from './training.js';
 
 export const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -649,29 +649,39 @@ export function fitnessStatus({ day, start = null, checks = [], tests = [], past
   const yesterday = addDays(day, -1);
   const missedYesterday = !mainDone(yesterday) && !mainDone(day) && (!start || yesterday >= start) && byDay.size > 0;
 
-  // The last 30 days, today included.
-  const last30 = Array.from({ length: 30 }, (_, i) => addDays(day, -i));
-  const daysWith = (item) => last30.filter((d) => (ticksOn(d)[item] ?? 0) > 0).length;
+  // Stats are small and earned. A test stat: 1 point for each step of its test that your best has reached.
+  // A habit stat: 1 point for every HABIT_DAYS days done, counted over every day up to `day` and never lost.
+  const daysDone = [...byDay.keys()].filter((d) => d <= day);
   const mental = CHECKS.filter((c) => c.area === 'mental').map((c) => c.id);
-  const mindDays = last30.filter((d) => mental.filter((id) => (ticksOn(d)[id] ?? 0) > 0).length >= 2).length;
+  const habitDays = (s) => daysDone.filter((d) => (s.from === 'mental'
+    ? mental.filter((id) => (ticksOn(d)[id] ?? 0) > 0).length >= 2
+    : (ticksOn(d)[s.check] ?? 0) > 0)).length;
 
   const sorted = tests.filter((t) => t.date <= day).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   const stats = STATS.map((s) => {
     if (s.from === 'test') {
       const test = TESTS.find((t) => t.id === s.test);
+      const stepsReached = (value) => test.steps.filter((step) => value >= step).length;
       const mine = sorted.filter((t) => t.test === s.test);
       const best = mine.length ? Math.max(...mine.map((t) => t.value)) : null;
-      const points = best === null ? 0 : Math.floor(best / test.per);
-      const first = mine.length ? Math.floor(mine[0].value / test.per) : null;
+      const points = best === null ? 0 : stepsReached(best);
+      const next = test.steps[points] ?? null;                 // null: every step reached
+      const from = test.steps[points - 1] ?? 0;
       const old = pastBest[s.test] ?? null;
-      return { ...s, points, best, unit: test.unit, testName: test.name, gained: first === null ? 0 : points - first,
-        pastBest: old, pastPoints: old === null ? null : Math.floor(old / test.per), measured: best !== null };
+      return { ...s, points, best, unit: test.unit, testName: test.name, steps: test.steps, next,
+        percent: next === null ? 100 : Math.max(0, Math.min(100, ((best ?? 0) - from) / (next - from) * 100)),
+        gained: mine.length ? points - stepsReached(mine[0].value) : 0,
+        how: `+1 at each step: ${test.steps.join(', ')} ${test.unit}.`,
+        pastBest: old, pastPoints: old === null ? null : stepsReached(old), measured: best !== null };
     }
-    const points = s.from === 'mental' ? mindDays : daysWith(s.check);
-    return { ...s, points, best: null, gained: null, pastBest: null, pastPoints: null, measured: true };
+    const count = habitDays(s);
+    const points = Math.floor(count / HABIT_DAYS);
+    return { ...s, points, count, next: (points + 1) * HABIT_DAYS, percent: (count % HABIT_DAYS) / HABIT_DAYS * 100,
+      how: `+1 for every ${HABIT_DAYS} days you ${s.did}. Days do not need to be in a row, and points are never lost.`,
+      best: null, gained: null, pastBest: null, pastPoints: null, measured: true };
   });
   const total = stats.reduce((sum, s) => sum + s.points, 0);
-  const level = 1 + Math.floor(total / 10);
+  const level = 1 + Math.floor(total / LEVEL_EVERY);
   const title = TITLES.filter(([from]) => level >= from).at(-1)[1];
 
   // The week of `day`, Monday to Sunday: was the main session done?
@@ -688,7 +698,7 @@ export function fitnessStatus({ day, start = null, checks = [], tests = [], past
     day, start, plan, checklist, streak, missedYesterday, week,
     progress: { done: planDone, of: PLAN_DAYS, percent: start ? Math.round(planDone / PLAN_DAYS * 100) : 0 },
     required: { done: checklist.filter((c) => !c.optional && c.done).length, of: checklist.filter((c) => !c.optional).length },
-    stats, total, level, title, pointsToNext: 10 - (total % 10),
+    stats, total, level, title, pointsToNext: LEVEL_EVERY - (total % LEVEL_EVERY), levelPercent: (total % LEVEL_EVERY) / LEVEL_EVERY * 100,
     tests: [...sorted].reverse()
   };
 }

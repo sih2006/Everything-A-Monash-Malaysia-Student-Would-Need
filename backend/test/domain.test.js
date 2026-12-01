@@ -579,19 +579,26 @@ test('fitness status: the check list, the streak, the stats and the level', () =
   assert.deepEqual([push.count, push.target, push.done, push.name], [3, 3, true, '3 push-up sets of 10 to 12 (with rows)']);   // 5 ticks, 3 asked for
   assert.equal(s.checklist[0].name, 'Legs session');
   assert.deepEqual(s.required, { done: 2, of: 8 });            // abs and push-ups; recovery is optional
-  // Stats: 23 push-ups = 23 STR (3 more than the first test); 50 s wall sit = 16 VIT; no plank yet.
+  // Stats are small and earned. Push-up steps are 10, 20, 30...: a best of 23 reaches two steps, so STR 2,
+  // and the next point is at 30, 3 of the 10 reps there. The first test (20) also reached two: nothing gained yet.
   const stat = (id) => s.stats.find((x) => x.id === id);
-  assert.deepEqual([stat('STR').points, stat('STR').gained, stat('STR').pastPoints], [23, 3, 35]);
-  assert.deepEqual([stat('VIT').points, stat('COR').points, stat('COR').measured], [16, 0, false]);
-  assert.deepEqual([stat('FLX').points, stat('DIS').points, stat('MND').points], [1, 2, 2]);   // MND: 2 of 3 habits on Mon and Tue
-  // 23 + 16 + 1 + 2 + 2 = 44 points: level 5.
-  assert.deepEqual([s.total, s.level, s.title, s.pointsToNext], [44, 5, 'Apprentice', 6]);
+  assert.deepEqual([stat('STR').points, stat('STR').next, stat('STR').percent, stat('STR').gained, stat('STR').pastPoints], [2, 30, 30, 0, 3]);
+  // A 50 s wall sit is short of the first step (60 s): measured, but no point yet. No plank at all.
+  assert.deepEqual([stat('VIT').points, stat('VIT').measured, stat('VIT').next, stat('COR').measured], [0, true, 60, false]);
+  // Habit stats need 7 days for a point: 1 day of flexibility, 2 of the main session, 2 of the mental habits.
+  assert.deepEqual([stat('FLX').count, stat('DIS').count, stat('MND').count, stat('DIS').points, stat('DIS').next], [1, 2, 2, 0, 7]);
+  // 2 points in all: still level 1, one point from level 2.
+  assert.deepEqual([s.total, s.level, s.title, s.pointsToNext], [2, 1, 'Returning trainee', 1]);
   assert.deepEqual(s.progress, { done: 2, of: 28, percent: 7 });
   assert.deepEqual(s.week.slice(0, 3).map((d) => [d.name, d.done, d.today]), [['Mon', true, false], ['Tue', true, false], ['Wed', false, true]]);
   assert.deepEqual(s.tests.map((t) => t.id), [2, 3, 1]);        // newest first, nothing from the future
   // Friday: Thursday was missed and Friday not done yet, so "never miss twice" applies.
   const fri = fitnessStatus({ day: '2026-12-11', start: '2026-12-07', checks, tests });
   assert.deepEqual([fri.streak, fri.missedYesterday], [0, true]);
+  // Seven main sessions, on any days, earn the first Discipline point; it stays after a missed day.
+  const week = ['01', '02', '04', '05', '06', '08', '09'].map((d) => c(`2026-12-${d}`, 'main'));
+  const dis = fitnessStatus({ day: '2026-12-11', checks: week }).stats.find((x) => x.id === 'DIS');
+  assert.deepEqual([dis.points, dis.count, dis.next], [1, 7, 14]);
   // A brand-new user is never told they missed a day.
   assert.equal(fitnessStatus({ day: '2026-12-11' }).missedYesterday, false);
 });

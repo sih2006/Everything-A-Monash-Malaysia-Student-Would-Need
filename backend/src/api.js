@@ -636,7 +636,7 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
     dayShape: TRAINING.DAY_SHAPE, ladder: TRAINING.PUSHUP_LADDER, weekFocus: TRAINING.WEEK_FOCUS, progressions: TRAINING.PROGRESSIONS,
     recoveryStart: TRAINING.RECOVERY_START, rules: TRAINING.RULES, expect: TRAINING.EXPECT, mentalFocus: TRAINING.MENTAL_FOCUS,
     checks: TRAINING.CHECKS, tests: TRAINING.TESTS, stats: TRAINING.STATS, titles: TRAINING.TITLES,
-    techniques: TRAINING.TECHNIQUES, groups: TRAINING.TECHNIQUE_GROUPS, planDays: TRAINING.PLAN_DAYS
+    techniques: TRAINING.TECHNIQUES, groups: TRAINING.TECHNIQUE_GROUPS, planDays: TRAINING.PLAN_DAYS, levelEvery: TRAINING.LEVEL_EVERY
   };
   function healthFor(date) {
     const setup = fitnessSetup();
