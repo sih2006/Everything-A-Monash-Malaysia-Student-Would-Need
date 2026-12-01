@@ -7,7 +7,7 @@
 //
 // (The grade rules are not here. They live in the C++ core.)
 
-import { CHECKS, HABIT_DAYS, LEVEL_EVERY, PLAN_DAYS, PLAN_WEEKS, PUSHUP_LADDER, SESSIONS, SPLIT, STATS, TESTS, TITLES } from './training.js';
+import { CHECK_EVERY, CHECK_GRACE, CHECKS, HABIT_ANCHORS, HABIT_WINDOW, PLAN_DAYS, PLAN_WEEKS, PUSH, PUSHUP_LADDER, RATING_MAX, RATING_MIN, SESSIONS, SPLIT, STATS, TESTS, TITLES } from './training.js';
 
 export const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -598,6 +598,45 @@ export function healthSummary({ date, today = date, targets, days, workouts, wei
   };
 }
 
+// ---------- stat ratings (1 to 99) ----------
+
+// The result a rating stands for, on the straight line between the two nearest anchors.
+export function resultAt(test, rating) {
+  const a = test.anchors;
+  const r = Math.max(a[0][0], Math.min(a.at(-1)[0], rating));
+  const i = Math.max(1, a.findIndex(([at]) => at >= r));
+  const [r0, v0] = a[i - 1], [r1, v1] = a[i];
+  return v0 + (v1 - v0) * (r - r0) / (r1 - r0);
+}
+
+// The highest rating whose result you have reached (1 at least).
+export function ratingFor(test, value) {
+  let best = RATING_MIN;
+  for (let r = RATING_MIN; r <= RATING_MAX; r += 1) {
+    const need = resultAt(test, r);
+    if (test.lower ? value <= need : value >= need) best = r;
+  }
+  return best;
+}
+
+// A habit's rating from the days done, on the same kind of line.
+export function habitRating(days) {
+  let best = RATING_MIN;
+  for (let r = RATING_MIN; r <= RATING_MAX; r += 1) if (days >= resultAt({ anchors: HABIT_ANCHORS.map(([rt, d]) => [rt, d]) }, r)) best = r;
+  return best;
+}
+
+// Results as people say them: whole reps, seconds to the next 5, kg to the next 0.5, times rounded down.
+export function roundResult(test, value) {
+  if (test.lower) return Math.floor(value);
+  if (test.unit === 'seconds') return Math.ceil(value / 5) * 5;
+  if (test.unit === 'kg') return Math.ceil(value * 2) / 2;
+  return Math.ceil(value);
+}
+
+export const secondsText = (s) => (s < 60 ? `${s} seconds` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`);
+export const canText = (test, value) => test.can.replace('{v}', test.unit === 'seconds' ? secondsText(value) : test.unit === 'kg' ? `${value} kg` : String(value));
+
 // ---------- the training plan, the daily check list and the stats ----------
 
 const daysFrom = (a, b) => Math.round((toUtc(b) - toUtc(a)) / 864e5);   // b minus a, in days
@@ -649,46 +688,93 @@ export function fitnessStatus({ day, start = null, checks = [], tests = [], past
   const yesterday = addDays(day, -1);
   const missedYesterday = !mainDone(yesterday) && !mainDone(day) && (!start || yesterday >= start) && byDay.size > 0;
 
-  // Stats are small and earned. A test stat: 1 point for each step of its test that your best has reached.
-  // A habit stat: 1 point for every HABIT_DAYS days done, counted over every day up to `day` and never lost.
-  const daysDone = [...byDay.keys()].filter((d) => d <= day);
-  const mental = CHECKS.filter((c) => c.area === 'mental').map((c) => c.id);
-  const habitDays = (s) => daysDone.filter((d) => (s.from === 'mental'
-    ? mental.filter((id) => (ticksOn(d)[id] ?? 0) > 0).length >= 2
-    : (ticksOn(d)[s.check] ?? 0) > 0)).length;
+  // The stats: a rating from 1 to 99. They are set at a stat check (Day 1, then every CHECK_EVERY days) and
+  // stay until the next one. With no check yet, today's rating is shown as provisional.
+  const checkDays = [];
+  if (start) for (let d = start; d <= day; d = addDays(d, CHECK_EVERY)) checkDays.push(d);
+  const lastCheck = checkDays.at(-1) ?? null;
+  const prevCheck = checkDays.at(-2) ?? null;
+  const nextCheck = !start ? null : lastCheck ? addDays(lastCheck, CHECK_EVERY) : start;
 
+  const mental = CHECKS.filter((c) => c.area === 'mental').map((c) => c.id);
+  const didHabit = (s, d) => (s.from === 'mental'
+    ? mental.filter((id) => (ticksOn(d)[id] ?? 0) > 0).length >= 2
+    : (ticksOn(d)[s.check] ?? 0) > 0);
   const sorted = tests.filter((t) => t.date <= day).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
-  const stats = STATS.map((s) => {
-    if (s.from === 'test') {
-      const test = TESTS.find((t) => t.id === s.test);
-      const stepsReached = (value) => test.steps.filter((step) => value >= step).length;
-      const mine = sorted.filter((t) => t.test === s.test);
-      const best = mine.length ? Math.max(...mine.map((t) => t.value)) : null;
-      const points = best === null ? 0 : stepsReached(best);
-      const next = test.steps[points] ?? null;                 // null: every step reached
-      const from = test.steps[points - 1] ?? 0;
-      const old = pastBest[s.test] ?? null;
-      return { ...s, points, best, unit: test.unit, testName: test.name, steps: test.steps, next,
-        percent: next === null ? 100 : Math.max(0, Math.min(100, ((best ?? 0) - from) / (next - from) * 100)),
-        gained: mine.length ? points - stepsReached(mine[0].value) : 0,
-        how: `+1 at each step: ${test.steps.join(', ')} ${test.unit}.`,
-        pastBest: old, pastPoints: old === null ? null : stepsReached(old), measured: best !== null };
-    }
-    const count = habitDays(s);
-    const points = Math.floor(count / HABIT_DAYS);
-    return { ...s, points, count, next: (points + 1) * HABIT_DAYS, percent: (count % HABIT_DAYS) / HABIT_DAYS * 100,
-      how: `+1 for every ${HABIT_DAYS} days you ${s.did}. Days do not need to be in a row, and points are never lost.`,
-      best: null, gained: null, pastBest: null, pastPoints: null, measured: true };
+  const better = (test, a, b) => (test.lower ? Math.min(a, b) : Math.max(a, b));
+
+  // The ratings at day `at`. A test counts with its best result in the CHECK_EVERY days up to `at` (plus the
+  // grace days, never past today); with none, its last result before that. A habit counts the days before `at`.
+  function rateAt(at) {
+    const until = [addDays(at, CHECK_GRACE), day].sort()[0];
+    const from = addDays(at, -CHECK_EVERY + 1);
+    return STATS.map((s) => {
+      if (s.from === 'test') {
+        const sources = TESTS.filter((t) => t.stat === s.id).map((test) => {
+          const mine = sorted.filter((t) => t.test === test.id && t.date <= until);
+          const recent = mine.filter((t) => t.date >= from);
+          const value = recent.length ? recent.map((t) => t.value).reduce((a, b) => better(test, a, b))
+            : mine.length ? mine.at(-1).value : null;
+          return { id: test.id, name: test.name, unit: test.unit, value, rating: value === null ? null : ratingFor(test, value) };
+        }).filter((x) => x.rating !== null);
+        const rating = sources.length ? Math.round(sources.reduce((sum, x) => sum + x.rating, 0) / sources.length) : null;
+        return { id: s.id, rating, sources };
+      }
+      const count = Array.from({ length: HABIT_WINDOW }, (_, i) => addDays(at, -HABIT_WINDOW + i)).filter((d) => didHabit(s, d)).length;
+      return { id: s.id, rating: habitRating(count), count, sources: [] };
+    });
+  }
+
+  const shown = rateAt(lastCheck ?? day);
+  const before = prevCheck ? rateAt(prevCheck) : null;
+  const live = lastCheck && lastCheck !== day ? rateAt(day) : null;
+  const measuredTests = shown.filter((r, i) => STATS[i].from === 'test' && r.rating !== null);
+  const typical = measuredTests.length ? Math.round(measuredTests.reduce((sum, r) => sum + r.rating, 0) / measuredTests.length) : RATING_MIN;
+  const stats = STATS.map((s, i) => {
+    const r = shown[i];
+    const testsFor = TESTS.filter((t) => t.stat === s.id);
+    // What you should manage at your best: the result of a rating PUSH above yours, and always more than you did.
+    // A stat with no test yet uses your other stats, so the first test has a target too.
+    const aims = s.from !== 'test' ? [] : (r.sources.length ? r.sources : testsFor.filter((t) => !t.needs).map((t) => ({ id: t.id, value: null })))
+      .map((x) => {
+        const test = TESTS.find((t) => t.id === x.id);
+        let value = roundResult(test, resultAt(test, Math.min(RATING_MAX, (r.rating ?? typical) + PUSH)));
+        if (x.value !== null && !test.lower && value <= x.value) value = x.value + 1;
+        if (x.value !== null && test.lower && value >= x.value) value = x.value - 1;
+        return { id: test.id, value, unit: test.unit, text: canText(test, value) };
+      });
+    const next = r.count === undefined ? null : HABIT_ANCHORS.find(([, days]) => days > r.count) ?? null;
+    return {
+      ...s, rating: r.rating, measured: r.rating !== null, sources: r.sources, count: r.count ?? null, window: HABIT_WINDOW,
+      change: before && before[i].rating !== null && r.rating !== null ? r.rating - before[i].rating : null,
+      now: live ? live[i].rating : null,
+      aims,
+      nextDays: next ? { rating: next[0], days: next[1] - r.count } : null,
+      tests: testsFor.map((t) => ({ id: t.id, name: t.name, unit: t.unit, needs: t.needs ?? [],
+        pastBest: pastBest[t.id] ?? null, pastRating: pastBest[t.id] === undefined ? null : ratingFor(t, pastBest[t.id]) })),
+      how: s.from === 'test'
+        ? `Rated from ${testsFor.filter((t) => !t.needs).map((t) => t.name.toLowerCase()).join(', ')}${testsFor.some((t) => t.needs) ? `, and with a gym: ${testsFor.filter((t) => t.needs).map((t) => t.name.toLowerCase()).join(', ')}` : ''}. The rounded average of every test you have done.`
+        : `Days you ${s.did} in the ${HABIT_WINDOW} days before the check. ${HABIT_ANCHORS[2][1]} days is ${HABIT_ANCHORS[2][0]}; every day for a year is ${RATING_MAX}.`
+    };
   });
-  const total = stats.reduce((sum, s) => sum + s.points, 0);
-  const level = 1 + Math.floor(total / LEVEL_EVERY);
-  const title = TITLES.filter(([from]) => level >= from).at(-1)[1];
+  const total = stats.reduce((sum, s) => sum + (s.rating ?? 0), 0);
+  const level = total;
+  const titleIndex = TITLES.findLastIndex(([from]) => level >= from);
+  const title = TITLES[titleIndex][1];
+  const nextTitle = TITLES[titleIndex + 1] ?? null;
+  const check = {
+    last: lastCheck, next: nextCheck, every: CHECK_EVERY, grace: CHECK_GRACE,
+    today: lastCheck === day || nextCheck === day,
+    inDays: nextCheck ? daysFrom(day, nextCheck) : null,
+    provisional: lastCheck === null,
+    number: checkDays.length
+  };
 
   // The week of `day`, Monday to Sunday: was the main session done?
   const monday = addDays(day, -weekdayOf(day));
   const week = WEEKDAYS.map((name, i) => {
     const d = addDays(monday, i);
-    return { name, date: d, session: SPLIT[i], done: mainDone(d), today: d === day, future: d > day };
+    return { name, date: d, session: SPLIT[i], done: mainDone(d), today: d === day, future: d > day, check: !!start && d >= start && daysFrom(start, d) % CHECK_EVERY === 0 };
   });
 
   // How far through the four weeks: days with the main session done since the start.
@@ -698,7 +784,9 @@ export function fitnessStatus({ day, start = null, checks = [], tests = [], past
     day, start, plan, checklist, streak, missedYesterday, week,
     progress: { done: planDone, of: PLAN_DAYS, percent: start ? Math.round(planDone / PLAN_DAYS * 100) : 0 },
     required: { done: checklist.filter((c) => !c.optional && c.done).length, of: checklist.filter((c) => !c.optional).length },
-    stats, total, level, title, pointsToNext: LEVEL_EVERY - (total % LEVEL_EVERY), levelPercent: (total % LEVEL_EVERY) / LEVEL_EVERY * 100,
+    stats, total, level, title, check,
+    nextTitle: nextTitle && { level: nextTitle[0], title: nextTitle[1], away: nextTitle[0] - level },
+    levelPercent: nextTitle ? (level - TITLES[titleIndex][0]) / (nextTitle[0] - TITLES[titleIndex][0]) * 100 : 100,
     tests: [...sorted].reverse()
   };
 }

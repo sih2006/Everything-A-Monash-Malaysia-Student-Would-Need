@@ -121,7 +121,7 @@
 .sw-level { white-space: nowrap; }
 .sw-sub { margin: var(--s1) 0 var(--s3); }
 .sw-stats { list-style: none; margin: var(--s4) 0 0; padding: 0; display: grid; gap: var(--s4); }
-.sw-row { display: grid; grid-template-columns: 3.6rem 1fr auto; grid-template-areas: "abbr name value" "abbr bar bar" "abbr note note";
+.sw-row { display: grid; grid-template-columns: 3.6rem 1fr auto; grid-template-areas: "abbr name value" "abbr bar bar" "abbr note note" "abbr aim aim";
   column-gap: var(--s3); row-gap: 4px; align-items: center; }
 .sw-abbr { grid-area: abbr; align-self: start; padding: 6px 0; text-align: center; font-weight: 800; letter-spacing: .08em;
   border: 2px solid currentColor; border-radius: 4px; }
@@ -142,3 +142,11 @@
   .card.go, .technique .t-name::before, .check .box, .pip { transition: none; }
   .card.go:hover { transform: none; }
 }
+
+/* Stat checks */
+.week-strip .wc { font-size: .68rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink); background: var(--mango); border-radius: 3px; padding: 0 4px; }
+.check-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+.check-banner h2 { margin: 0; }
+.check-banner p { margin: var(--s1) 0 0; }
+.sw-of { font-family: var(--body); font-size: .8rem; opacity: .75; margin-left: 2px; }
+.sw-aim { grid-area: aim; font-size: .9rem; font-weight: 700; color: var(--mango); }

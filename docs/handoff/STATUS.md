@@ -87,7 +87,7 @@ Also fixed: a backup now keeps the budget and food advice, the kitchen and rates
 | Daily check list | Ticks and push-up set counts by day, the week, the streak, never miss twice | Rule, API and view-model tests |
 | Technique guides | About 30 guides (exercises, stretches, boxing, mental) with steps, cues, mistakes, safety and links | Rendered; links picked from search results, not opened one by one |
 | Equipment | Tick boxes like the kitchen; exercises that need missing equipment are marked | API and view-model tests |
-| Status window | Level and eight stats from tests and ticks, old bests, test history | Rule, API and presenter tests |
+| Status window | Eight stats rated 1 to 99 from tests and habits, set at a stat check every 14 days; what you should manage at your best; gym tests ready for later; old bests, test history | Rule, API and presenter tests |
 | Map | The Health path shows the plan's progress and opens each tab | Rendered, not checked in a browser |
 
 Backups keep the ticks, tests and plan settings. The owner's history and body notes are not in the code; the start day, equipment, old bests and first numbers are only in the local database.

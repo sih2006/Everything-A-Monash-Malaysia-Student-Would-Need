@@ -8,7 +8,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { inTransaction } from './db.js';
-import { ACCOUNT_KINDS, WORKOUT_KINDS, accountSummary, addDays, incomeSummary, keepApart, monthlySpending, spendingSpans, budgetSummary, foodPeriods, foodPlaces, foodSummary, suggestRegulars, suggestMeals, yearMoney, targetsFromGoal, fitnessStatus, ACTIVITY, FOOD_PRIORITIES, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange } from './domain.js';
+import { ACCOUNT_KINDS, WORKOUT_KINDS, accountSummary, addDays, incomeSummary, keepApart, monthlySpending, spendingSpans, budgetSummary, foodPeriods, foodPlaces, foodSummary, suggestRegulars, suggestMeals, yearMoney, targetsFromGoal, fitnessStatus, resultAt, roundResult, ACTIVITY, FOOD_PRIORITIES, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange } from './domain.js';
 import { EngineMissing } from './engine.js';
 import { HttpError, check, createRouter, readJson, sendJson, sendStatic } from './http.js';
 import { lifeTree } from './life.js';
@@ -631,12 +631,15 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
   // The training plan: the day's check list, the streak, the stats, and the plan and technique guides.
   const FITNESS_DEFAULT = { start: null, gear: [], pastBest: {} };
   const fitnessSetup = () => ({ ...FITNESS_DEFAULT, ...store.getSetting('fitness', {}) });
+  const SCALE = [1, 10, 25, 50, 75, 90, 99];
   const GUIDE = {
     gear: TRAINING.GEAR, sessions: TRAINING.SESSIONS, abs: TRAINING.ABS, flexibility: TRAINING.FLEXIBILITY, split: TRAINING.SPLIT,
     dayShape: TRAINING.DAY_SHAPE, ladder: TRAINING.PUSHUP_LADDER, weekFocus: TRAINING.WEEK_FOCUS, progressions: TRAINING.PROGRESSIONS,
     recoveryStart: TRAINING.RECOVERY_START, rules: TRAINING.RULES, expect: TRAINING.EXPECT, mentalFocus: TRAINING.MENTAL_FOCUS,
     checks: TRAINING.CHECKS, tests: TRAINING.TESTS, stats: TRAINING.STATS, titles: TRAINING.TITLES,
-    techniques: TRAINING.TECHNIQUES, groups: TRAINING.TECHNIQUE_GROUPS, planDays: TRAINING.PLAN_DAYS, levelEvery: TRAINING.LEVEL_EVERY
+    techniques: TRAINING.TECHNIQUES, groups: TRAINING.TECHNIQUE_GROUPS, planDays: TRAINING.PLAN_DAYS, checkEvery: TRAINING.CHECK_EVERY, ratingMax: TRAINING.RATING_MAX,
+    // What a few ratings stand for on each test, for the table on Stats.
+    scale: { ratings: SCALE, rows: TRAINING.TESTS.map((t) => ({ name: t.name, unit: t.unit, gym: Boolean(t.needs), values: SCALE.map((r) => roundResult(t, resultAt(t, r))) })) }
   };
   function healthFor(date) {
     const setup = fitnessSetup();

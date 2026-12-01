@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isHealthTab, isSubTab, planLine, statRows, streakLine, techniqueGroups } from '../js/viewmodels/health.js';
+import { checkLine, isHealthTab, isSubTab, planLine, statRows, streakLine, techniqueGroups } from '../js/viewmodels/health.js';
 
 const fitness = (over = {}) => ({
   plan: { state: 'during', session: 'legs', week: 1, dayNumber: 3, daysToStart: 0 },
@@ -46,16 +46,25 @@ test('techniques come in their groups, with missing equipment and where the plan
   assert.deepEqual(techniqueGroups(guide, 'mental').map((g) => g.techniques.length), [1]);
 });
 
-test('stat rows say what the next point needs', () => {
-  const stat = (over) => ({ from: 'test', points: 0, gained: 0, measured: true, pastPoints: null, pastBest: null, best: null, unit: 'reps', steps: [10, 20, 30], next: 10, percent: 0, ...over });
+test('stat rows: a rating from 1 to 99, what it came from, and what you should manage at your best', () => {
+  const t = (id, name, unit, pastBest = null, pastRating = null) => ({ id, name, unit, needs: [], pastBest, pastRating });
   const rows = statRows(fitness({ stats: [
-    stat({ id: 'STR', name: 'Strength', points: 2, gained: 1, best: 23, next: 30, percent: 30, pastBest: 35, pastPoints: 3 }),
-    stat({ id: 'COR', name: 'Core', measured: false, unit: 'seconds', steps: [60, 90] }),
-    stat({ id: 'AGI', name: 'Agility', points: 3, best: 31, next: null, percent: 100 }),
-    { id: 'DIS', name: 'Discipline', from: 'checks', points: 1, count: 9, next: 14, percent: 28.6, gained: null, measured: true, pastPoints: null }
+    { id: 'STR', name: 'Strength', from: 'test', rating: 25, measured: true, change: 3, now: 27, sources: [{ id: 'pushups', name: 'Push-ups in a row', unit: 'reps', value: 20 }],
+      aims: [{ text: 'do 25 push-ups in a row' }], tests: [t('pushups', 'Push-ups in a row', 'reps', 35, 36)] },
+    { id: 'COR', name: 'Core', from: 'test', rating: null, measured: false, change: null, now: null, sources: [],
+      aims: [{ text: 'hold a plank for 55 seconds' }], tests: [t('plank', 'Plank', 'seconds')] },
+    { id: 'DIS', name: 'Discipline', from: 'checks', rating: 10, measured: true, change: null, now: null, count: 9, nextDays: { rating: 20, days: 5 }, sources: [], aims: [], tests: [] }
   ] }));
-  assert.deepEqual([rows[0].percent, rows[0].note], [30, 'Best: 23 reps · next point at 30 reps · +1 since your first test · old record: 35 reps (STR 3)']);
-  assert.equal(rows[1].note, 'Not tested yet. The first point is at 60 seconds');
-  assert.equal(rows[2].note, 'Best: 31 reps · every step reached');
-  assert.equal(rows[3].note, '9 days so far · 5 more for the next point');
+  assert.deepEqual([rows[0].percent, rows[0].note], [25, 'Push-ups in a row: 20 reps · old record 35 reps = 36 · a check today would give 27']);
+  assert.equal(rows[0].aim, 'At STR 25 you should be able to do 25 push-ups in a row if you give it everything.');
+  assert.deepEqual([rows[1].note, rows[1].aim], ['Not rated yet', 'At your level, your first test should reach: hold a plank for 55 seconds.']);
+  assert.deepEqual([rows[2].note, rows[2].aim], ['9 days in the last year · 5 more for 20', '']);
+});
+
+test('the check line: none yet, today, or how many days away', () => {
+  const at = (check) => checkLine(fitness({ check }));
+  assert.equal(at({ next: null }).title, 'No stat checks yet');
+  assert.equal(at({ next: '2026-12-07', today: true, grace: 2 }).tone, 'warn');
+  assert.equal(at({ next: '2026-12-07', today: false, inDays: 5, provisional: true }).title, 'First stat check in 5 days');
+  assert.equal(at({ next: '2026-12-21', today: false, inDays: 1, provisional: false, number: 1 }).title, 'Next stat check tomorrow');
 });

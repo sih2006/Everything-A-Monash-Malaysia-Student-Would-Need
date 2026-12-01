@@ -5,7 +5,7 @@
 //   Stats     a status window: level, stats, tests, and how each stat is worked out
 
 import { dayText, esc } from '../format.js';
-import { HEALTH_TABS, SUB_TABS, isHealthTab, isSubTab, planLine, sessionName, statRows, streakLine, techniqueGroups } from '../viewmodels/health.js';
+import { HEALTH_TABS, SUB_TABS, checkLine, isHealthTab, isSubTab, planLine, sessionName, statRows, streakLine, techniqueGroups } from '../viewmodels/health.js';
 import { ICON, bar, chip, field, fold, mood, pageHead, periodNav, select } from './parts.js';
 import { healthLog, healthNumbers } from './screens.js';
 
@@ -64,9 +64,18 @@ function weekStrip(f) {
       const counts = f.start && d.date >= f.start;
       const word = d.done ? 'Done' : d.today ? 'Today' : d.future ? '' : counts ? 'Missed' : '';
       return `<li class="${d.done ? 'done' : ''} ${d.today ? 'today' : ''} ${word === 'Missed' ? 'missed' : ''}">
-        <span class="wd">${d.name}</span><b>${SHORT[d.session]}</b><span class="wn">${d.done ? ICON.check : ''}${word}</span></li>`;
+        <span class="wd">${d.name}</span><b>${SHORT[d.session]}</b><span class="wn">${d.done ? ICON.check : ''}${word}</span>${d.check ? '<span class="wc">Stat check</span>' : ''}</li>`;
     }).join('')}
   </ol>`;
+}
+
+// The stat check: when it is, with a way to the tests.
+function checkBanner(f) {
+  const c = checkLine(f);
+  return `<section class="banner check-banner ${c.tone}">
+    <div><p class="label">Stat check</p><h2>${esc(c.title)}</h2><p>${esc(c.text)}</p></div>
+    ${c.tone === 'warn' ? '<button type="button" class="btn primary" data-action="setHealthTab" data-tab="stats">Do the tests</button>' : ''}
+  </section>`;
 }
 
 function tracker(h, state, isCurrent) {
@@ -89,6 +98,7 @@ function tracker(h, state, isCurrent) {
       <p>${esc(line.text)}</p>
       ${f.start ? bar(f.progress.percent) : ''}
     </section>
+    ${f.check.today ? checkBanner(f) : ''}
 
     <section class="grid wide check-lists">
       <div class="card checklist">
@@ -111,7 +121,7 @@ function tracker(h, state, isCurrent) {
       ${go('physical', 'plan', 'Physical', 'The plan', `Today: ${sessionName(f.plan.session).toLowerCase()}`)}
       ${go('physical', 'techniques', 'Physical', 'Techniques', 'Form and posture for every exercise')}
       ${go('mental', 'plan', 'Mental', 'Discipline, calm, sleep', 'The daily habits and the rules for hard days')}
-      ${go('stats', null, 'Stats', `Level ${f.level}`, `${f.title} · ${f.pointsToNext} points to the next level`)}
+      ${go('stats', null, 'Stats', `Level ${f.level} · ${f.title}`, checkLine(f).title)}
     </section>
 
     <h2 class="section-title">Body numbers</h2>
@@ -300,7 +310,7 @@ function mentalPlan(h) {
 
     <section class="grid wide">
       <div class="card">
-        <div class="card-head"><h2>Every day</h2>${chip({ text: `Mind: ${mind.points}`, tone: '' })}</div>
+        <div class="card-head"><h2>Every day</h2>${chip({ text: `Mind: ${mind.rating ?? 1}`, tone: "" })}</div>
         <ul class="list">${habits.map((c) => `<li><span>${esc(c.name)}</span><span class="end">${howButton(c.technique)}</span></li>`).join('')}</ul>
         <p class="note">Tick them on the Tracker. A day with at least 2 of the 3 adds a point to Mind.</p>
       </div>
@@ -327,12 +337,16 @@ function mentalPlan(h) {
 function stats(h) {
   const f = h.fitness, g = h.guide;
   const rows = statRows(f);
+  const gear = h.fitnessSetup.gear ?? [];
+  const canDo = g.tests.filter((t) => !t.needs || t.needs.some((n) => gear.includes(n)));
+  const later = g.tests.filter((t) => !canDo.includes(t));
   return `
+    ${checkBanner(f)}
     <section class="status-window" aria-labelledby="sw-title">
       <header class="sw-head">
         <p class="sw-tag">Status</p>
         <h2 id="sw-title"><span class="sw-level">Lv. ${f.level}</span> <span class="sw-title">${esc(f.title)}</span></h2>
-        <p class="sw-sub">${f.total} stat ${f.total === 1 ? 'point' : 'points'} · ${f.pointsToNext} more for level ${f.level + 1}</p>
+        <p class="sw-sub">${f.check.provisional ? 'Provisional · ' : `Check ${f.check.number} · `}${f.nextTitle ? `${f.nextTitle.away} more levels to ${esc(f.nextTitle.title)}` : 'Top title reached'}</p>
         ${bar(f.levelPercent)}
       </header>
       <ul class="sw-stats">
@@ -340,15 +354,16 @@ function stats(h) {
           <li class="sw-row ${r.measured ? '' : 'unmeasured'}">
             <span class="sw-abbr">${esc(r.id)}</span>
             <span class="sw-name">${esc(r.name)}</span>
-            <span class="sw-value">${r.points}${r.gained > 0 ? ` <small class="sw-gain">+${r.gained}</small>` : ''}</span>
+            <span class="sw-value">${r.rating ?? '?'}${r.change ? ` <small class="sw-gain">${r.change > 0 ? '+' : ''}${r.change}</small>` : ''}</span>
             <span class="sw-bar">${bar(r.percent)}</span>
             <span class="sw-note">${esc(r.note)}</span>
+            ${r.aim ? `<span class="sw-aim">${esc(r.aim)}</span>` : ''}
           </li>`).join('')}
       </ul>
       <footer class="sw-foot">
         <span>Streak <b>${f.streak}</b></span>
         <span>Plan <b>${f.progress.done}/${f.progress.of}</b></span>
-        <span>Tests <b>${f.tests.length}</b></span>
+        <span>Next check <b>${f.check.next ? esc(dayText(f.check.next)) : 'not set'}</b></span>
       </footer>
     </section>
 
@@ -356,12 +371,13 @@ function stats(h) {
       <div class="card">
         <h2>Record a test</h2>
         <form class="form" data-action="logTest">
-          ${select('Test', 'test', g.tests.map((t) => [t.id, `${t.name} (${t.unit})`]))}
-          ${field('Result', 'value', 'required inputmode="decimal"', 'reps, jumps, swings or seconds')}
+          ${select('Test', 'test', canDo.map((t) => [t.id, `${t.name} (${t.unit})`]))}
+          ${field('Result', 'value', 'required inputmode="decimal"', 'reps, jumps, swings, seconds or kg')}
           ${field('Date', 'date', `type="date" value="${esc(h.date)}"`)}
           <button class="btn primary" type="submit">Save test</button>
         </form>
-        <p class="note">Do every test before you start (Day 0) and again on the last Sunday. Your best result sets the stat.</p>
+        <p class="note">Do every test on a stat check day (Day 1, then every ${g.checkEvery} days). Your best result in the ${g.checkEvery} days up to the check sets the rating. A test you skip keeps its last result.</p>
+        ${later.length ? `<p class="note">With a gym or a pull-up bar (tick it on Physical, Equipment): ${later.map((t) => esc(t.name.toLowerCase())).join('; ')}. Each joins its stat when you record it.</p>` : ''}
       </div>
       <div class="card">
         <h2>Test history</h2>
@@ -376,9 +392,10 @@ function stats(h) {
     <section class="card">
       <h2>How the stats work</h2>
       ${table('How each stat is worked out', ['Stat', 'Comes from', 'What it means'], rows.map((r) => `<tr><th scope="row">${esc(r.id)} · ${esc(r.name)}</th><td>${esc(r.how)}</td><td>${esc(r.why)}</td></tr>`))}
-      <p class="note">Stats stay small on purpose: every point is earned. Each bar shows how close the next point is. Your level is 1, plus 1 for every ${g.levelEvery} stat points. Titles: ${g.titles.map(([lv, name]) => `${esc(name)} (level ${lv})`).join(', ')}.</p>
+      <p class="note">Each stat is a rating from 1 to ${g.ratingMax} of what a body like yours can do: 1 is one knee push-up, ${g.ratingMax} is the best in the world. The line under each stat says what you should manage at your best; it is set a little above what you have shown, on purpose. It changes only at a stat check, every ${g.checkEvery} days from Day 1, so it can go down too if you stop. Your level is the sum of the eight ratings (up to ${g.ratingMax * g.stats.length}). Titles: ${g.titles.map(([lv, name]) => `${esc(name)} (level ${lv})`).join(', ')}.</p>
+      ${table('What a rating can do', ['Test', ...g.scale.ratings.map(String)], g.scale.rows.map((t) => `<tr><th scope="row">${esc(t.name)} (${esc(t.unit)})${t.gym ? ' <span class="dim">· gym</span>' : ''}</th>${t.values.map((v) => `<td>${v}</td>`).join('')}</tr>`))}
       ${fold('past-best', 'Your old records', `
-        <p class="note">Your best from before, if you remember it. It shows next to each stat as the level it would give, so you can see what you are working back to.</p>
+        <p class="note">Your best from before, if you remember it. It shows next to each stat as the rating it would give, so you can see what you are working back to.</p>
         <form class="form" data-action="saveFitnessPlan">
           ${g.tests.map((t) => field(`${t.name} (${t.unit})`, `past:${t.id}`, `inputmode="decimal" value="${h.fitnessSetup.pastBest[t.id] ?? ''}"`)).join('')}
           <button class="btn primary" type="submit">Save old records</button>

@@ -11,7 +11,7 @@
 // ---------- equipment (ticked on Physical, Equipment, like the kitchen on Food) ----------
 
 export const GEAR = ['Dumbbell', 'Jump rope', 'Cricket bat', 'Yoga mat', 'Stairs', 'Sturdy chair', 'Sturdy table',
-  'Towel and a solid door', 'Punching bag', 'Boxing gloves or hand wraps', 'Pull-up bar'];
+  'Towel and a solid door', 'Punching bag', 'Boxing gloves or hand wraps', 'Pull-up bar', 'Gym'];
 
 // ---------- the plan ----------
 
@@ -144,34 +144,64 @@ export const CHECKS = [
 
 // ---------- tests and stats ----------
 
-// Measured on Day 0 and on the last Sunday, and any time in between.
-// Stats are small and hard to earn: a test stat goes up by 1 only when your best reaches the next step.
-// The steps get further apart, so each point means more than the one before.
+// Every stat is a rating from 1 to 99 of what a body with that rating can do. 1 is one knee push-up; 99 is close
+// to impossible, the best in the world. The ratings change only at a stat check: Day 1 of the plan, then every
+// CHECK_EVERY days. Between checks they stay as they are, and the Stats tab shows what the next check would give.
+// Tests done up to CHECK_GRACE days after a check day still count for it.
+export const CHECK_EVERY = 14;
+export const CHECK_GRACE = 2;
+export const RATING_MIN = 1;
+export const RATING_MAX = 99;
+// "At your rating you can do this": the app names the result of a rating this many points above yours, so the
+// target is always a little more than you have shown. On purpose: aim high.
+export const PUSH = 5;
+
+// `anchors` are [rating, result] points; ratings in between follow a straight line. `lower` means a smaller
+// result is better (a time). `can` says what the result means, with {v} for the number.
+// Tests with `needs` are for when you have that equipment (a gym, in a month or so). Each one joins its stat as
+// soon as you record it, and the stat is the rounded average of its tests.
+const anchors = (...values) => [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 99].map((r, i) => [r, values[i]]);
 export const TESTS = [
-  { id: 'pushups', name: 'Push-ups in a row', unit: 'reps', stat: 'STR', steps: [10, 20, 30, 40, 50, 65, 80, 100] },
-  { id: 'rope', name: 'Jump rope without stopping', unit: 'jumps', stat: 'STA', steps: [100, 200, 300, 500, 750, 1000, 1500, 2000] },
-  { id: 'swings', name: 'Bat swings in a row', unit: 'swings', stat: 'AGI', steps: [100, 200, 300, 400, 500, 750, 1000] },
-  { id: 'wallsit', name: 'Wall sit', unit: 'seconds', stat: 'VIT', steps: [60, 90, 120, 180, 240, 300] },
-  { id: 'plank', name: 'Plank', unit: 'seconds', stat: 'COR', steps: [60, 90, 120, 180, 240, 300] }
+  { id: 'pushups', name: 'Push-ups in a row', unit: 'reps', stat: 'STR', can: 'do {v} push-ups in a row',
+    anchors: anchors(0, 5, 15, 25, 40, 55, 75, 100, 150, 300, 1000) },
+  { id: 'rope', name: 'Jump rope without stopping', unit: 'jumps', stat: 'STA', can: 'jump rope {v} times without stopping',
+    anchors: anchors(1, 20, 60, 120, 250, 500, 900, 1500, 2500, 5000, 15000) },
+  { id: 'swings', name: 'Bat swings in a row', unit: 'swings', stat: 'AGI', can: 'swing the bat {v} times in a row',
+    anchors: anchors(1, 20, 50, 100, 200, 350, 550, 800, 1200, 2000, 5000) },
+  { id: 'wallsit', name: 'Wall sit', unit: 'seconds', stat: 'VIT', can: 'hold a wall sit for {v}',
+    anchors: anchors(3, 20, 40, 60, 90, 120, 180, 270, 420, 900, 3600) },
+  { id: 'plank', name: 'Plank', unit: 'seconds', stat: 'COR', can: 'hold a plank for {v}',
+    anchors: anchors(3, 15, 30, 50, 75, 110, 160, 240, 420, 1200, 7200) },
+  { id: 'pullups', name: 'Pull-ups in a row', unit: 'reps', stat: 'STR', needs: ['Pull-up bar', 'Gym'], can: 'do {v} pull-ups in a row',
+    anchors: anchors(0, 1, 3, 6, 10, 14, 19, 25, 35, 50, 80) },
+  { id: 'dbpress', name: 'Dumbbell bench press, heaviest for 8 reps (one hand)', unit: 'kg', stat: 'STR', needs: ['Gym'], can: 'bench press a {v} dumbbell 8 times',
+    anchors: anchors(1, 4, 8, 12, 16, 22, 28, 36, 46, 60, 90) },
+  { id: 'squat', name: 'Back squat, heaviest for 5 reps', unit: 'kg', stat: 'VIT', needs: ['Gym'], can: 'back squat {v} for 5 reps',
+    anchors: anchors(5, 20, 35, 50, 65, 85, 105, 130, 165, 220, 400) },
+  { id: 'row', name: 'Rowing machine, 500 m', unit: 'seconds', stat: 'STA', needs: ['Gym'], lower: true, can: 'row 500 m in {v}',
+    anchors: anchors(400, 240, 180, 160, 145, 130, 118, 108, 98, 88, 78) },
+  { id: 'hangraise', name: 'Hanging knee raises in a row', unit: 'reps', stat: 'COR', needs: ['Pull-up bar', 'Gym'], can: 'do {v} hanging knee raises in a row',
+    anchors: anchors(0, 2, 5, 10, 15, 20, 27, 35, 50, 75, 120) }
 ];
 
-// The status window. A test stat earns 1 point at each step of its test. A habit stat earns 1 point for every
-// full week of days done (7 days, not in a row), counted from the start and never lost.
-export const HABIT_DAYS = 7;
+// Habit stats count the days you did the habit in the HABIT_WINDOW days before the check. Every day for a whole
+// year is 99, so it is close to impossible too; a few good weeks already move it.
+export const HABIT_WINDOW = 365;
+export const HABIT_ANCHORS = [[1, 0], [10, 7], [20, 14], [30, 25], [40, 40], [50, 60], [60, 90], [70, 150], [80, 220], [90, 300], [99, 365]];
+
 export const STATS = [
-  { id: 'STR', name: 'Strength', from: 'test', test: 'pushups', why: 'Raw pushing strength in your chest, shoulders and arms.' },
-  { id: 'STA', name: 'Stamina', from: 'test', test: 'rope', why: 'How long you keep going before you have to stop. Heart and lungs.' },
-  { id: 'AGI', name: 'Agility', from: 'test', test: 'swings', why: 'Fast, repeated rotation: hips, core and shoulders working together.' },
-  { id: 'VIT', name: 'Vitality', from: 'test', test: 'wallsit', why: 'Leg endurance. Legs carry everything else, and they are a weak area.' },
-  { id: 'COR', name: 'Core', from: 'test', test: 'plank', why: 'A stiff, strong middle. It protects your back and passes power from legs to arms.' },
+  { id: 'STR', name: 'Strength', from: 'test', why: 'Pushing and pulling strength in your chest, back, shoulders and arms.' },
+  { id: 'STA', name: 'Stamina', from: 'test', why: 'How long you keep going before you have to stop. Heart and lungs.' },
+  { id: 'AGI', name: 'Agility', from: 'test', why: 'Fast, repeated rotation: hips, core and shoulders working together.' },
+  { id: 'VIT', name: 'Vitality', from: 'test', why: 'Leg strength and endurance. Legs carry everything else, and they are a weak area.' },
+  { id: 'COR', name: 'Core', from: 'test', why: 'A stiff, strong middle. It protects your back and passes power from legs to arms.' },
   { id: 'FLX', name: 'Flexibility', from: 'checks', check: 'flex', did: 'did the flexibility routine', why: 'Range of movement. It comes from doing it often, not from doing it hard.' },
   { id: 'DIS', name: 'Discipline', from: 'checks', check: 'main', did: 'did the main session', why: 'Showing up. The most important stat.' },
   { id: 'MND', name: 'Mind', from: 'mental', did: 'did at least 2 of the 3 mental habits', why: 'Calm, sleep and honest tracking: what keeps the rest going.' }
 ];
 
-// The level is 1, plus 1 for every 3 stat points. Titles are just for fun.
-export const LEVEL_EVERY = 3;
-export const TITLES = [[1, 'Returning trainee'], [3, 'Apprentice'], [5, 'Fighter'], [8, 'Veteran'], [12, 'Elite'], [16, 'Master']];
+// The level is the sum of the eight ratings (8 to 792). Titles are just for fun.
+export const TITLES = [[0, 'Returning trainee'], [120, 'Apprentice'], [200, 'Fighter'], [320, 'Veteran'], [440, 'Elite'], [560, 'Master'], [700, 'Legend']];
 
 // ---------- technique guides ----------
 

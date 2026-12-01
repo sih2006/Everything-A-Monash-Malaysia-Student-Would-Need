@@ -46,23 +46,38 @@ export function techniqueGroups(guide, area, gear = []) {
   })).filter((g) => g.techniques.length);
 }
 
-// The status window rows. Stats are small and earned, so each row says what the next point needs,
-// and its bar shows how close you are to it.
+// The status window rows. Each stat is a rating from 1 to 99, set at the last stat check. The note says what it
+// came from; the aim says what a body with that rating should manage at its best (set a little high on purpose).
+const short = (name) => name.split(',')[0];
+const join = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 export function statRows(f) {
   return f.stats.map((s) => {
     const parts = [];
+    let aim = '';
     if (s.from === 'test') {
-      if (!s.measured) parts.push(`Not tested yet. The first point is at ${s.steps[0]} ${s.unit}`);
-      else {
-        parts.push(`Best: ${s.best} ${s.unit}`);
-        parts.push(s.next === null ? 'every step reached' : `next point at ${s.next} ${s.unit}`);
-        if (s.gained > 0) parts.push(`+${s.gained} since your first test`);
-      }
-      if (s.pastPoints !== null) parts.push(`old record: ${s.pastBest} ${s.unit} (${s.id} ${s.pastPoints})`);
+      if (!s.measured) parts.push('Not rated yet');
+      for (const x of s.sources) parts.push(`${short(x.name)}: ${x.value} ${x.unit}`);
+      for (const t of s.tests) if (t.pastRating !== null) parts.push(`old record ${t.pastBest} ${t.unit} = ${t.pastRating}`);
+      const texts = s.aims.map((a) => a.text);
+      aim = s.measured
+        ? `At ${s.id} ${s.rating} you should be able to ${join(texts)} if you give it everything.`
+        : `At your level, your first test should reach: ${join(texts)}.`;
     } else {
-      parts.push(`${s.count} ${s.count === 1 ? 'day' : 'days'} so far · ${s.next - s.count} more for the next point`);
+      parts.push(`${s.count} ${s.count === 1 ? 'day' : 'days'} in the last year`);
+      if (s.nextDays) parts.push(`${s.nextDays.days} more for ${s.nextDays.rating}`);
     }
-    return { id: s.id, name: s.name, points: s.points, gained: s.gained, note: parts.join(' · '), how: s.how, why: s.why,
-      percent: s.percent, measured: s.measured };
+    if (s.now !== null && s.now !== s.rating) parts.push(`a check today would give ${s.now}`);
+    return { id: s.id, name: s.name, rating: s.rating, change: s.change, now: s.now, note: parts.join(' · '), aim, how: s.how, why: s.why,
+      percent: s.rating ?? 0, measured: s.measured };
   });
+}
+
+// One line about the stat checks: when the next one is, or that it is today.
+export function checkLine(f) {
+  const c = f.check;
+  if (!c.next) return { title: 'No stat checks yet', text: 'Set your start day on Physical, Plan. The first stat check is Day 1, then every 2 weeks.', tone: '' };
+  if (c.today) return { title: 'Stat check today', text: `Do the tests on Stats. Results from the next ${c.grace} days still count for this check.`, tone: 'warn' };
+  const when = c.inDays === 1 ? 'tomorrow' : `in ${c.inDays} days`;
+  if (c.provisional) return { title: `First stat check ${when}`, text: 'Until then your stats are provisional: they show what today’s tests would give.', tone: '' };
+  return { title: `Next stat check ${when}`, text: `Your stats are from check ${c.number}. Tests you do before the next one count towards it.`, tone: '' };
 }
