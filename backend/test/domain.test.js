@@ -6,7 +6,7 @@ import { EQUIPMENT, MAX_MINUTES, MEAL_TIMES, RECIPES } from '../src/recipes.js';
 
 import { AREAS, BASES, CHECKED, HALAL_STATUS, PLACES, PRICES } from '../src/places.js';
 import { brandOf, brandSpending, distanceKm, foodPlaces, yearMoney } from '../src/domain.js';
-import { accountSummary, addDays, budgetSummary, foodPeriods, suggestRegulars, suggestMeals, targetsFromGoal, incomeSummary, monthlySpending, monthsBetween, reducibleSpending, spendingSpans, foodSummary, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange, weightTrend } from '../src/domain.js';
+import { accountSummary, addDays, budgetSummary, checklistFor, fitnessStatus, planDay, foodPeriods, suggestRegulars, suggestMeals, targetsFromGoal, incomeSummary, monthlySpending, monthsBetween, reducibleSpending, spendingSpans, foodSummary, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange, weightTrend } from '../src/domain.js';
 
 // ---------- shops and the year ----------
 
@@ -550,4 +550,48 @@ test('places data: every place has a known halal status with a reason and a sour
   }
   assert.ok(AREAS.every((a) => Math.abs(a.lat) <= 90 && Math.abs(a.lng) <= 180));
   assert.match(CHECKED, /^\d{4}-\d{2}-\d{2}$/);
+});
+
+// ---------- the training plan ----------
+
+test('plan day: the week, the day number and the session come from the start day and the weekday', () => {
+  // Day 1 is Monday 7 December 2026. Wednesday the 9th is Day 3 of Week 1, a legs day with 3 push-up sets.
+  assert.deepEqual(planDay('2026-12-07', '2026-12-09'), { state: 'during', session: 'legs', week: 1, dayNumber: 3, daysToStart: 0, ladder: { week: 1, sets: 3, reps: '10 to 12' } });
+  assert.deepEqual([planDay('2026-12-07', '2026-12-21').week, planDay('2026-12-07', '2026-12-21').ladder.sets], [3, 5]);   // Day 15
+  assert.deepEqual([planDay('2026-12-07', '2026-12-05').state, planDay('2026-12-07', '2026-12-05').daysToStart], ['before', 2]);
+  assert.equal(planDay('2026-12-07', '2027-01-04').state, 'after');                       // Day 29: the four weeks are over
+  assert.deepEqual([planDay(null, '2026-12-13').state, planDay(null, '2026-12-13').session], ['not set', 'light']);
+  // Sunday is light: no ab circuit and no recovery session on the list.
+  assert.deepEqual(checklistFor('2026-12-13', '2026-12-07').map((c) => c.id), ['main', 'pushups', 'flex', 'fuel', 'log', 'breathe', 'sleep']);
+});
+
+test('fitness status: the check list, the streak, the stats and the level', () => {
+  const c = (day, item, count = 1) => ({ day, item, count });
+  const checks = [c('2026-12-07', 'main'), c('2026-12-07', 'flex'), c('2026-12-07', 'log'), c('2026-12-07', 'breathe'),
+    c('2026-12-08', 'main'), c('2026-12-08', 'sleep'), c('2026-12-08', 'breathe'), c('2026-12-08', 'pushups', 2),
+    c('2026-12-09', 'pushups', 5), c('2026-12-09', 'abs')];
+  const tests = [{ id: 1, date: '2026-12-06', test: 'pushups', value: 20 }, { id: 2, date: '2026-12-09', test: 'pushups', value: 23 },
+    { id: 3, date: '2026-12-06', test: 'wallsit', value: 50 }, { id: 4, date: '2026-12-10', test: 'plank', value: 90 }];   // the plank is in the future
+  const s = fitnessStatus({ day: '2026-12-09', start: '2026-12-07', checks, tests, pastBest: { pushups: 35 } });
+  // Today: the main session is not done yet, so the streak counts Monday and Tuesday.
+  assert.deepEqual([s.streak, s.missedYesterday, s.plan.dayNumber, s.plan.session], [2, false, 3, 'legs']);
+  const push = s.checklist.find((x) => x.id === 'pushups');
+  assert.deepEqual([push.count, push.target, push.done, push.name], [3, 3, true, '3 push-up sets of 10 to 12 (with rows)']);   // 5 ticks, 3 asked for
+  assert.equal(s.checklist[0].name, 'Legs session');
+  assert.deepEqual(s.required, { done: 2, of: 8 });            // abs and push-ups; recovery is optional
+  // Stats: 23 push-ups = 23 STR (3 more than the first test); 50 s wall sit = 16 VIT; no plank yet.
+  const stat = (id) => s.stats.find((x) => x.id === id);
+  assert.deepEqual([stat('STR').points, stat('STR').gained, stat('STR').pastPoints], [23, 3, 35]);
+  assert.deepEqual([stat('VIT').points, stat('COR').points, stat('COR').measured], [16, 0, false]);
+  assert.deepEqual([stat('FLX').points, stat('DIS').points, stat('MND').points], [1, 2, 2]);   // MND: 2 of 3 habits on Mon and Tue
+  // 23 + 16 + 1 + 2 + 2 = 44 points: level 5.
+  assert.deepEqual([s.total, s.level, s.title, s.pointsToNext], [44, 5, 'Apprentice', 6]);
+  assert.deepEqual(s.progress, { done: 2, of: 28, percent: 7 });
+  assert.deepEqual(s.week.slice(0, 3).map((d) => [d.name, d.done, d.today]), [['Mon', true, false], ['Tue', true, false], ['Wed', false, true]]);
+  assert.deepEqual(s.tests.map((t) => t.id), [2, 3, 1]);        // newest first, nothing from the future
+  // Friday: Thursday was missed and Friday not done yet, so "never miss twice" applies.
+  const fri = fitnessStatus({ day: '2026-12-11', start: '2026-12-07', checks, tests });
+  assert.deepEqual([fri.streak, fri.missedYesterday], [0, true]);
+  // A brand-new user is never told they missed a day.
+  assert.equal(fitnessStatus({ day: '2026-12-11' }).missedYesterday, false);
 });

@@ -287,6 +287,35 @@ describe('budget', () => {
   });
 });
 
+describe('the training plan', () => {
+  let app;
+  before(async () => { app = await start(); });
+  after(() => app.close());
+
+  test('the plan start, equipment and old bests are saved; ticks and tests change the stats', async () => {
+    // TODAY is Friday 20 November: with Monday the 16th as Day 1, it is Day 5, a legs day.
+    let h = (await app.call('PUT', '/api/fitness/settings', { start: '2026-11-16', gear: ['Jump rope', 'Rocket'], pastBest: { pushups: 40, rope: '' } })).body;
+    assert.deepEqual(h.fitnessSetup, { start: '2026-11-16', gear: ['Jump rope'], pastBest: { pushups: 40 } });
+    assert.deepEqual([h.fitness.plan.dayNumber, h.fitness.plan.session, h.guide.techniques.length > 20], [5, 'legs', true]);
+    await app.call('PUT', '/api/fitness/checks/2026-11-19', { item: 'main', count: 1 });
+    h = (await app.call('PUT', `/api/fitness/checks/${TODAY}`, { item: 'pushups', count: 2 })).body;
+    assert.deepEqual([h.fitness.streak, h.fitness.checklist.find((c) => c.id === 'pushups').count], [1, 2]);
+    h = (await app.call('PUT', `/api/fitness/checks/${TODAY}`, { item: 'pushups', count: 0 })).body;   // 0 clears it
+    assert.equal(h.fitness.checklist.find((c) => c.id === 'pushups').count, 0);
+    h = (await app.call('POST', '/api/fitness/tests', { test: 'pushups', value: 21, date: '2026-11-18' })).body;
+    const str = h.fitness.stats.find((s) => s.id === 'STR');
+    assert.deepEqual([str.points, str.pastPoints], [21, 40]);
+    h = (await app.call('DELETE', `/api/fitness/tests/${h.fitness.tests[0].id}`)).body;
+    assert.equal(h.fitness.tests.length, 0);
+    // Wrong input is refused with a reason.
+    assert.equal((await app.call('PUT', `/api/fitness/checks/${TODAY}`, { item: 'naps', count: 1 })).status, 400);
+    assert.equal((await app.call('PUT', `/api/fitness/checks/${TODAY}`, { item: 'main', count: 2 })).status, 400);
+    assert.equal((await app.call('PUT', '/api/fitness/checks/2026-11-21', { item: 'main', count: 1 })).status, 400);   // the future
+    assert.equal((await app.call('POST', '/api/fitness/tests', { test: 'pushups', value: -3 })).status, 400);
+    assert.equal((await app.call('PUT', '/api/fitness/settings', { start: 'next week' })).status, 400);
+  });
+});
+
 describe('the year so far', () => {
   let app;
   before(async () => { app = await start(); });

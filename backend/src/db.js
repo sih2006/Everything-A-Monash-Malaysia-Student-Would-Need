@@ -149,6 +149,23 @@ const MIGRATIONS = [
   // Step 6: a category can be marked essential (rent, tuition). Essential spending is never listed as "could cut".
   `
   ALTER TABLE budget_categories ADD COLUMN essential INTEGER NOT NULL DEFAULT 0;
+  `,
+  // Step 7: the training plan. What was ticked on each day's check list (push-up sets are a count),
+  // and fitness tests: the most push-ups in a row, the longest plank, and so on.
+  `
+  CREATE TABLE plan_checks (
+    day   TEXT NOT NULL,
+    item  TEXT NOT NULL,
+    count INTEGER NOT NULL,
+    PRIMARY KEY (day, item)
+  );
+  CREATE TABLE fitness_tests (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    done_on TEXT NOT NULL,
+    test    TEXT NOT NULL,
+    value   REAL NOT NULL
+  );
+  CREATE INDEX fitness_tests_by_day ON fitness_tests(done_on);
   `
 ];
 

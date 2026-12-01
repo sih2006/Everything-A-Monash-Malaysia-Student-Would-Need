@@ -8,7 +8,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { inTransaction } from './db.js';
-import { ACCOUNT_KINDS, WORKOUT_KINDS, accountSummary, addDays, incomeSummary, keepApart, monthlySpending, spendingSpans, budgetSummary, foodPeriods, foodPlaces, foodSummary, suggestRegulars, suggestMeals, yearMoney, targetsFromGoal, ACTIVITY, FOOD_PRIORITIES, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange } from './domain.js';
+import { ACCOUNT_KINDS, WORKOUT_KINDS, accountSummary, addDays, incomeSummary, keepApart, monthlySpending, spendingSpans, budgetSummary, foodPeriods, foodPlaces, foodSummary, suggestRegulars, suggestMeals, yearMoney, targetsFromGoal, fitnessStatus, ACTIVITY, FOOD_PRIORITIES, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange } from './domain.js';
 import { EngineMissing } from './engine.js';
 import { HttpError, check, createRouter, readJson, sendJson, sendStatic } from './http.js';
 import { lifeTree } from './life.js';
@@ -16,6 +16,7 @@ import { CURRENCIES, RATES_SOURCE, RatesUnavailable } from './rates.js';
 import { PRESET_MEALS } from './meals.js';
 import { AREAS, CHECKED, EDGE, PLACES } from './places.js';
 import { EQUIPMENT, INGREDIENTS, RECIPES } from './recipes.js';
+import * as TRAINING from './training.js';
 import { loadDemo } from './seed.js';
 
 // The app's version is kept in one place, backend/package.json.
@@ -615,7 +616,7 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
 
   // ================= health =================
 
-  function healthFor(date) {
+  function healthNumbers(date) {
     const { from, to } = weekRange(date);
     return healthSummary({
       date,
@@ -627,6 +628,38 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       bests: store.listExerciseBests(date)
     });
   }
+  // The training plan: the day's check list, the streak, the stats, and the plan and technique guides.
+  const FITNESS_DEFAULT = { start: null, gear: [], pastBest: {} };
+  const fitnessSetup = () => ({ ...FITNESS_DEFAULT, ...store.getSetting('fitness', {}) });
+  const GUIDE = {
+    gear: TRAINING.GEAR, sessions: TRAINING.SESSIONS, abs: TRAINING.ABS, flexibility: TRAINING.FLEXIBILITY, split: TRAINING.SPLIT,
+    dayShape: TRAINING.DAY_SHAPE, ladder: TRAINING.PUSHUP_LADDER, weekFocus: TRAINING.WEEK_FOCUS, progressions: TRAINING.PROGRESSIONS,
+    recoveryStart: TRAINING.RECOVERY_START, rules: TRAINING.RULES, expect: TRAINING.EXPECT, mentalFocus: TRAINING.MENTAL_FOCUS,
+    checks: TRAINING.CHECKS, tests: TRAINING.TESTS, stats: TRAINING.STATS, titles: TRAINING.TITLES,
+    techniques: TRAINING.TECHNIQUES, groups: TRAINING.TECHNIQUE_GROUPS, planDays: TRAINING.PLAN_DAYS
+  };
+  function healthFor(date) {
+    const setup = fitnessSetup();
+    return {
+      ...healthNumbers(date),
+      fitness: fitnessStatus({ day: date, start: setup.start, checks: store.listPlanChecks(addDays(date, -400), date), tests: store.listFitnessTests(), pastBest: setup.pastBest }),
+      fitnessSetup: setup,
+      guide: GUIDE
+    };
+  }
+  // Only known names are kept; anything else in the list is dropped.
+  const knownGear = (value) => {
+    if (!Array.isArray(value)) throw new HttpError(400, 'invalid', 'The equipment must be a list.', 'gear');
+    return TRAINING.GEAR.filter((g) => value.includes(g));
+  };
+  const pastBests = (value) => {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new HttpError(400, 'invalid', 'Old bests must be a list of tests.', 'pastBest');
+    const out = {};
+    for (const test of TRAINING.TESTS) {
+      if (value[test.id] !== undefined && value[test.id] !== null && value[test.id] !== '') out[test.id] = check.number(value[test.id], test.id, { min: 0, max: 100000 });
+    }
+    return out;
+  };
 
   // Health targets: every one is optional. The goal weight is the user's own choice; the app only shows the distance to it.
   const healthTargets = (b) => ({
@@ -706,6 +739,43 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
 
   route('DELETE', '/api/workouts/:id', ({ params }) => {
     if (!store.deleteWorkout(check.id(params.id))) throw new HttpError(404, 'not_found', 'That workout does not exist.');
+    return healthFor(today());
+  });
+
+  // ----- the training plan -----
+
+  // Tick an item of a day's check list, or set how many push-up sets are done. 0 clears it.
+  route('PUT', '/api/fitness/checks/:day', ({ params, body }) => {
+    const day = dayOf(params.day, 'day');
+    const item = TRAINING.CHECKS.find((c) => c.id === body.item);
+    if (!item) throw new HttpError(400, 'invalid', 'That is not on the check list.', 'item');
+    store.setPlanCheck(day, item.id, check.number(body.count, 'count', { min: 0, max: item.sets ? 10 : 1, whole: true }));
+    return healthFor(day);
+  });
+
+  route('POST', '/api/fitness/tests', ({ body }) => {
+    const test = TRAINING.TESTS.find((x) => x.id === body.test);
+    if (!test) throw new HttpError(400, 'invalid', 'Pick one of the tests.', 'test');
+    const date = dayOf(body.date);
+    store.insertFitnessTest({ date, test: test.id, value: check.number(body.value, 'value', { min: 0, max: 100000 }) });
+    return healthFor(today());
+  });
+
+  route('DELETE', '/api/fitness/tests/:id', ({ params }) => {
+    if (!store.deleteFitnessTest(check.id(params.id))) throw new HttpError(404, 'not_found', 'That test does not exist.');
+    return healthFor(today());
+  });
+
+  // The plan's start day, the equipment you have, and your old bests. Each is optional; the rest are kept.
+  route('PUT', '/api/fitness/settings', ({ body }) => {
+    const setup = fitnessSetup();
+    if (body.start !== undefined) {
+      if (body.start !== null && !isDay(body.start)) throw new HttpError(400, 'invalid', 'A date looks like 2026-12-07.', 'start');
+      setup.start = body.start;
+    }
+    if (body.gear !== undefined) setup.gear = knownGear(body.gear);
+    if (body.pastBest !== undefined) setup.pastBest = pastBests(body.pastBest);
+    store.setSetting('fitness', setup);
     return healthFor(today());
   });
 
@@ -841,6 +911,10 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
         kcal: check.number(s['food.targets'].kcal, 'targetKcal', { min: 0, max: 10000 }),
         protein: check.number(s['food.targets'].protein, 'targetProtein', { min: 0, max: 1000 })
       };
+    }
+    if (s.fitness) {
+      const fz = s.fitness;
+      settings.fitness = { start: fz.start === null || fz.start === undefined ? null : day(fz.start, 'start'), gear: knownGear(fz.gear ?? []), pastBest: pastBests(fz.pastBest ?? {}) };
     }
     if (s['health.targets']) {
       const h = s['health.targets'];
@@ -983,6 +1057,16 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       exercises: exerciseList(w.exercises)
     }));
 
+    const planChecks = list('planChecks', 100000).map((c) => {
+      const item = TRAINING.CHECKS.find((x) => x.id === c.item);
+      if (!item) throw new HttpError(400, 'invalid', 'A check list entry in the file is damaged.');
+      return { day: day(c.day, 'day'), item: item.id, count: check.number(c.count, 'count', { min: 1, max: item.sets ? 10 : 1, whole: true }) };
+    });
+    const fitnessTests = list('fitnessTests', 20000).map((x) => {
+      if (!TRAINING.TESTS.some((test) => test.id === x.test)) throw new HttpError(400, 'invalid', 'A fitness test in the file is damaged.');
+      return { date: day(x.date, 'date'), test: x.test, value: check.number(x.value, 'value', { min: 0, max: 100000 }) };
+    });
+
     const accounts = list('accounts', 100).map((a) => ({
       id: check.number(a.id, 'id', { min: 1, max: 1e9, whole: true }),
       name: check.text(a.name, 'name', { max: 30 }),
@@ -1008,7 +1092,7 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
         transfer: m.transfer === true
       };
     });
-    return { settings, units, assessments, results, categories, transactions, foods, foodLog, healthDays, workouts, accounts, accountMoves };
+    return { settings, units, assessments, results, categories, transactions, foods, foodLog, healthDays, workouts, planChecks, fitnessTests, accounts, accountMoves };
   }
 
   // Loads an exported file into an empty app. Everything is checked first, and the grade

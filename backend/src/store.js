@@ -137,6 +137,18 @@ export function createStore(db) {
         FROM exercises e JOIN workouts w ON w.id = e.workout_id
         WHERE w.done_on <= ? AND e.weight_kg IS NOT NULL GROUP BY lower(e.name) ORDER BY lower(e.name)`).all(upTo),
 
+    // ----- the training plan -----
+
+    listPlanChecks: (from, to) => db.prepare('SELECT day, item, count FROM plan_checks WHERE day BETWEEN ? AND ? ORDER BY day, item').all(from, to),
+    // A count of 0 removes the tick.
+    setPlanCheck(day, item, count) {
+      if (count <= 0) db.prepare('DELETE FROM plan_checks WHERE day = ? AND item = ?').run(day, item);
+      else db.prepare('INSERT INTO plan_checks (day, item, count) VALUES (?, ?, ?) ON CONFLICT(day, item) DO UPDATE SET count = excluded.count').run(day, item, count);
+    },
+    listFitnessTests: () => db.prepare('SELECT id, done_on AS date, test, value FROM fitness_tests ORDER BY done_on, id').all(),
+    insertFitnessTest: (t) => Number(db.prepare('INSERT INTO fitness_tests (done_on, test, value) VALUES (?, ?, ?)').run(t.date, t.test, t.value).lastInsertRowid),
+    deleteFitnessTest: (id) => db.prepare('DELETE FROM fitness_tests WHERE id = ?').run(id).changes,
+
     // ----- everything -----
 
     // Every row the user has entered, in a plain shape that does not depend on the database.
@@ -154,6 +166,8 @@ export function createStore(db) {
         foodLog: all('SELECT eaten_on AS date, meal, food, kcal, protein FROM food_log ORDER BY eaten_on, id'),
         healthDays: all('SELECT day, steps, sleep_minutes AS sleepMinutes, resting_hr AS restingHr, weight_kg AS weightKg, water_ml AS waterMl FROM health_days ORDER BY day'),
         workouts: this.listWorkouts('0000-01-01', '9999-12-31').reverse().map(({ id, exercises, ...w }) => ({ ...w, exercises: exercises.map(({ id: _, ...x }) => x) })),
+        planChecks: this.listPlanChecks('0000-01-01', '9999-12-31'),
+        fitnessTests: this.listFitnessTests().map(({ id, ...x }) => x),
         accounts: all('SELECT id, name, kind FROM accounts ORDER BY id'),
         accountMoves: all('SELECT account_id AS accountId, kind, amount, moved_on AS date, note, transaction_id AS transactionId, transfer FROM account_moves ORDER BY id').map((m) => ({ ...m, transfer: m.transfer === 1 }))
       };
@@ -185,6 +199,8 @@ export function createStore(db) {
       for (const e of data.foodLog) this.insertFoodLog(e);
       for (const d of data.healthDays) this.saveHealthDay(d.day, d);
       for (const w of data.workouts) this.insertWorkout(w);
+      for (const c of data.planChecks ?? []) this.setPlanCheck(c.day, c.item, c.count);
+      for (const x of data.fitnessTests ?? []) this.insertFitnessTest(x);
       const accountId = new Map();
       for (const a of data.accounts) accountId.set(a.id, this.insertAccount(a));
       for (const m of data.accountMoves) {
@@ -192,12 +208,12 @@ export function createStore(db) {
       }
     },
     isEmpty() {
-      const tables = ['units', 'results', 'transactions', 'food_log', 'health_days', 'workouts', 'account_moves'];
+      const tables = ['units', 'results', 'transactions', 'food_log', 'health_days', 'workouts', 'account_moves', 'plan_checks', 'fitness_tests'];
       return tables.every((table) => db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n === 0);
     },
     // Deletes every row the user has entered. The user asked for this; there is no undo.
     wipe() {
-      for (const table of ['account_moves', 'accounts', 'assessments', 'units', 'results', 'transactions', 'budget_categories', 'food_log', 'foods', 'health_days', 'exercises', 'workouts', 'settings']) {
+      for (const table of ['account_moves', 'accounts', 'assessments', 'units', 'results', 'transactions', 'budget_categories', 'food_log', 'foods', 'health_days', 'exercises', 'workouts', 'plan_checks', 'fitness_tests', 'settings']) {
         db.exec(`DELETE FROM ${table}`);
       }
     }

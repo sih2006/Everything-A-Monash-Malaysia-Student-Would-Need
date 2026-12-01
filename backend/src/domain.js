@@ -7,6 +7,8 @@
 //
 // (The grade rules are not here. They live in the C++ core.)
 
+import { CHECKS, PLAN_DAYS, PLAN_WEEKS, PUSHUP_LADDER, SESSIONS, SPLIT, STATS, TESTS, TITLES } from './training.js';
+
 export const round2 = (n) => Math.round(n * 100) / 100;
 
 // ---------- dates ----------
@@ -593,6 +595,101 @@ export function healthSummary({ date, today = date, targets, days, workouts, wei
     weightKg: chosen.weightKg,
     weight: weightTrend(weights, targets.weightGoalKg ?? null, targets.heightCm ?? null),
     bests
+  };
+}
+
+// ---------- the training plan, the daily check list and the stats ----------
+
+const daysFrom = (a, b) => Math.round((toUtc(b) - toUtc(a)) / 864e5);   // b minus a, in days
+const weekdayOf = (day) => (toUtc(day).getUTCDay() + 6) % 7;           // Monday 0 ... Sunday 6
+
+// Where a day sits in the plan. `start` is the day the user chose as Day 1 (Monday of Week 1 or any day).
+// Before the start, or with no start, the plan still says what the weekday's session is.
+export function planDay(start, day) {
+  const session = SPLIT[weekdayOf(day)];
+  if (!start) return { state: 'not set', session, week: 1, dayNumber: null, ladder: PUSHUP_LADDER[0] };
+  const n = daysFrom(start, day);
+  const state = n < 0 ? 'before' : n >= PLAN_DAYS ? 'after' : 'during';
+  const week = Math.min(PLAN_WEEKS, Math.max(1, Math.floor(n / 7) + 1));
+  return { state, session, week, dayNumber: state === 'during' ? n + 1 : null, daysToStart: n < 0 ? -n : 0, ladder: PUSHUP_LADDER[week - 1] };
+}
+
+// The check list for one day: what the plan asks for, and how much of it is done.
+// `ticks` maps an item to a count. Push-up sets count up to the week's number of sets; the rest are done or not.
+export function checklistFor(day, start, ticks = {}) {
+  const plan = planDay(start, day);
+  return CHECKS.filter((c) => !(c.notOn ?? []).includes(plan.session)).map((c) => {
+    const target = c.sets ? plan.ladder.sets : 1;
+    const count = Math.min(ticks[c.id] ?? 0, target);
+    const name = c.id === 'main' ? `${SESSIONS[plan.session].name}${plan.session === 'light' ? '' : ' session'}`
+      : c.sets ? `${plan.ladder.sets} push-up sets of ${plan.ladder.reps} (with rows)` : c.name;
+    return { id: c.id, area: c.area, name, technique: c.technique, optional: c.optional === true, sets: c.sets === true, target, count, done: count >= target };
+  });
+}
+
+// Everything the Health screen shows about the plan: the day, the check list, the streak, the stats and the level.
+// `checks` are {day, item, count} rows (at least the last 30 days up to `day`); `tests` are {id, date, test, value};
+// `pastBest` is the user's old best for some tests ({pushups: 40}), shown next to the stats.
+export function fitnessStatus({ day, start = null, checks = [], tests = [], pastBest = {} }) {
+  const byDay = new Map();
+  for (const c of checks) {
+    if (c.day > day) continue;
+    const ticks = byDay.get(c.day) ?? {};
+    ticks[c.item] = c.count;
+    byDay.set(c.day, ticks);
+  }
+  const ticksOn = (d) => byDay.get(d) ?? {};
+  const mainDone = (d) => (ticksOn(d).main ?? 0) > 0;
+  const plan = planDay(start, day);
+  const checklist = checklistFor(day, start, ticksOn(day));
+
+  // The streak: days in a row with the main session done. Today not done yet does not break it.
+  let streak = 0;
+  for (let d = mainDone(day) ? day : addDays(day, -1); mainDone(d); d = addDays(d, -1)) streak += 1;
+  const yesterday = addDays(day, -1);
+  const missedYesterday = !mainDone(yesterday) && !mainDone(day) && (!start || yesterday >= start) && byDay.size > 0;
+
+  // The last 30 days, today included.
+  const last30 = Array.from({ length: 30 }, (_, i) => addDays(day, -i));
+  const daysWith = (item) => last30.filter((d) => (ticksOn(d)[item] ?? 0) > 0).length;
+  const mental = CHECKS.filter((c) => c.area === 'mental').map((c) => c.id);
+  const mindDays = last30.filter((d) => mental.filter((id) => (ticksOn(d)[id] ?? 0) > 0).length >= 2).length;
+
+  const sorted = tests.filter((t) => t.date <= day).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  const stats = STATS.map((s) => {
+    if (s.from === 'test') {
+      const test = TESTS.find((t) => t.id === s.test);
+      const mine = sorted.filter((t) => t.test === s.test);
+      const best = mine.length ? Math.max(...mine.map((t) => t.value)) : null;
+      const points = best === null ? 0 : Math.floor(best / test.per);
+      const first = mine.length ? Math.floor(mine[0].value / test.per) : null;
+      const old = pastBest[s.test] ?? null;
+      return { ...s, points, best, unit: test.unit, testName: test.name, gained: first === null ? 0 : points - first,
+        pastBest: old, pastPoints: old === null ? null : Math.floor(old / test.per), measured: best !== null };
+    }
+    const points = s.from === 'mental' ? mindDays : daysWith(s.check);
+    return { ...s, points, best: null, gained: null, pastBest: null, pastPoints: null, measured: true };
+  });
+  const total = stats.reduce((sum, s) => sum + s.points, 0);
+  const level = 1 + Math.floor(total / 10);
+  const title = TITLES.filter(([from]) => level >= from).at(-1)[1];
+
+  // The week of `day`, Monday to Sunday: was the main session done?
+  const monday = addDays(day, -weekdayOf(day));
+  const week = WEEKDAYS.map((name, i) => {
+    const d = addDays(monday, i);
+    return { name, date: d, session: SPLIT[i], done: mainDone(d), today: d === day, future: d > day };
+  });
+
+  // How far through the four weeks: days with the main session done since the start.
+  const planDone = start ? [...byDay.keys()].filter((d) => d >= start && d < addDays(start, PLAN_DAYS) && mainDone(d)).length : 0;
+
+  return {
+    day, start, plan, checklist, streak, missedYesterday, week,
+    progress: { done: planDone, of: PLAN_DAYS, percent: start ? Math.round(planDone / PLAN_DAYS * 100) : 0 },
+    required: { done: checklist.filter((c) => !c.optional && c.done).length, of: checklist.filter((c) => !c.optional).length },
+    stats, total, level, title, pointsToNext: 10 - (total % 10),
+    tests: [...sorted].reverse()
   };
 }
 
