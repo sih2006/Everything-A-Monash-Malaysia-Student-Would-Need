@@ -1,0 +1,144 @@
+/* The Health screen: tabs, the daily check list, the plan, the technique guides and the status window.
+   Every colour comes from a token, so the four looks and dark mode work here too. */
+
+.health-tabs { margin-bottom: var(--s4); }
+.sub-tabs { margin: 0 0 var(--s4); padding-left: var(--s3); border-left: 4px solid var(--tint-health); }
+
+/* A small "look here" triangle, as on warning tags. */
+.tri { display: inline-block; width: 13px; height: 12px; margin-right: var(--s2); vertical-align: -1px;
+  background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+
+.plan-banner { background: var(--tint-health); color: var(--ink); }
+
+/* ---------- The check list ---------- */
+
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.check-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2);
+  padding-bottom: var(--s2); border-bottom: 1px solid var(--line); }
+.check-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.check { flex: 1; display: flex; align-items: center; gap: var(--s3); min-height: var(--tap); min-width: 0;
+  background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.check .box { flex: none; width: 30px; height: 30px; display: grid; place-items: center;
+  border: 2px solid var(--ink); border-radius: 10px 3px 10px 3px; transition: background var(--fast) var(--ease); }
+.check .box svg { width: 20px; height: 20px; }
+.check[aria-pressed="true"] .box { background: var(--jungle); border-color: var(--jungle); color: var(--surface); }
+.check-row.done .check-name { color: var(--muted); }
+.check-name { font-weight: 600; }
+.pips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.pip { width: var(--tap); height: var(--tap); border-radius: 50%; border: 2px dashed var(--ink); background: none;
+  font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; transition: background var(--fast) var(--ease); }
+.pip[aria-pressed="true"] { border-style: solid; border-color: var(--jungle); background: var(--jungle); color: var(--surface); }
+.link.how { font-weight: 700; }
+.streak { margin: var(--s2) 0 0; font-weight: 700; }
+.streak.good { color: var(--good-fg); }
+.streak.warn { color: var(--warn-fg); background: var(--warn-bg); padding: var(--s2) var(--s3); border-radius: 14px 4px 14px 4px; }
+
+/* ---------- The week ---------- */
+
+.week-strip { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s1); }
+.week-strip li { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: var(--s2) 2px;
+  border: 2px dashed var(--line); border-radius: 14px 4px 14px 4px; text-align: center; }
+.week-strip .wd { font-size: .85rem; font-weight: 700; }
+.week-strip b { font-size: .8rem; overflow-wrap: anywhere; }
+.week-strip .wn { display: flex; align-items: center; gap: 2px; min-height: 1.2em; font-size: .78rem; color: var(--muted); }
+.week-strip .wn svg { width: 14px; height: 14px; }
+.week-strip li.done { border-style: solid; border-color: var(--jungle); background: var(--good-bg); color: var(--good-fg); }
+.week-strip li.done .wn { color: var(--good-fg); }
+.week-strip li.missed { border-color: var(--warn-fg); }
+.week-strip li.missed .wn { color: var(--warn-fg); }
+.week-strip li.today { outline: 3px solid var(--mango); outline-offset: 1px; }
+
+/* ---------- Links to the other tabs ---------- */
+
+.go-grid { margin-top: var(--s4); }
+.card.go { position: relative; padding-right: var(--s7); text-align: left; font: inherit; color: var(--ink); cursor: pointer; gap: var(--s1);
+  transition: transform var(--fast) var(--ease), border-color var(--fast) var(--ease); }
+.card.go:hover { border-color: var(--ink); transform: translateY(-2px); }
+.card.go strong { font-family: var(--display); font-weight: 400; font-size: 1.45rem; line-height: 1.15; }
+.go-arrow { position: absolute; right: var(--s4); top: 50%; transform: translateY(-50%); }
+.go-arrow svg { width: 26px; height: 26px; }
+
+/* ---------- The plan ---------- */
+
+.sessions { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.session h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.4rem; }
+.session.today { box-shadow: inset 0 0 0 3px var(--mango); }
+.moves { list-style: none; margin: 0; padding: 0; }
+.moves li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s1) var(--s3);
+  padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+.moves li:last-child { border-bottom: 0; }
+.moves .move { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); }
+.moves .amount { font-weight: 700; font-variant-numeric: tabular-nums; }
+.plan-week li { border-style: solid; }
+
+.health-table { overflow-x: auto; margin-top: var(--s2); }
+.health-table table { border-collapse: collapse; width: 100%; }
+.health-table th, .health-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.health-table thead th { font-size: .85rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.health-table tr.now th, .health-table tr.now td { background: var(--tint-health); font-weight: 700; }
+.rules, .focus { margin: 0; padding-left: 1.3em; display: grid; gap: var(--s2); }
+.focus li.now { font-weight: 700; }
+
+/* ---------- Technique guides ---------- */
+
+.card.intro p { max-width: 62ch; }
+.techniques { display: grid; gap: var(--s3); }
+.technique summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: space-between; gap: var(--s2); min-height: var(--tap); }
+.technique summary::-webkit-details-marker { display: none; }
+.technique .t-name { display: inline-flex; align-items: center; gap: var(--s3); font-family: var(--display); font-size: 1.35rem; }
+.technique .t-name::before { content: ''; flex: none; width: 10px; height: 10px; border-right: 3px solid currentColor; border-bottom: 3px solid currentColor;
+  transform: rotate(-45deg); transition: transform var(--fast) var(--ease); }
+.technique[open] .t-name::before { transform: rotate(45deg); }
+.t-meta { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.t-body { display: grid; gap: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.t-works { margin: 0; }
+.t-cols { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.t-cols h3 { margin: 0 0 var(--s2); font-size: .9rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.t-steps { counter-reset: step; list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.t-steps li { counter-increment: step; display: grid; grid-template-columns: 32px 1fr; gap: var(--s2); align-items: start; }
+.t-steps li::before { content: counter(step); width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--jungle); color: var(--surface); font-weight: 700; font-size: .85rem; }
+.t-cues, .t-mistakes { margin: 0 0 var(--s3); padding-left: 1.3em; display: grid; gap: var(--s1); }
+.t-mistakes li::marker { content: '\2715  '; font-weight: 700; }
+.t-safety { margin: 0; padding: var(--s3); border-radius: 14px 4px 14px 4px; background: var(--warn-bg); color: var(--warn-fg); }
+.t-links { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.t-links .btn { white-space: normal; text-align: left; padding: var(--s2) var(--s4); }
+
+/* ---------- The status window ---------- */
+
+.status-window { position: relative; margin: var(--s2) 5px var(--s5); padding: var(--s6) var(--s5) var(--s5);
+  background: var(--ink); color: var(--surface); border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px var(--mango); }
+/* Corner brackets, like a game's system window. */
+.status-window::before, .status-window::after { content: ''; position: absolute; width: 24px; height: 24px; border: 3px solid var(--mango); }
+.status-window::before { top: 10px; left: 10px; border-right: 0; border-bottom: 0; }
+.status-window::after { bottom: 10px; right: 10px; border-left: 0; border-top: 0; }
+.sw-head { text-align: center; padding-bottom: var(--s4); border-bottom: 1px solid currentColor; }
+.sw-tag { display: inline-block; margin: 0 0 var(--s2); padding: 2px 16px; border: 2px solid currentColor; border-radius: 4px;
+  font-weight: 700; font-size: .85rem; letter-spacing: .3em; text-transform: uppercase; }
+.sw-head h2 { margin: 0; color: inherit; font-family: var(--display); font-weight: 400; font-size: clamp(1.8rem, 6vw, 2.7rem); line-height: 1.1; }
+.sw-level { white-space: nowrap; }
+.sw-sub { margin: var(--s1) 0 var(--s3); }
+.sw-stats { list-style: none; margin: var(--s4) 0 0; padding: 0; display: grid; gap: var(--s4); }
+.sw-row { display: grid; grid-template-columns: 3.6rem 1fr auto; grid-template-areas: "abbr name value" "abbr bar bar" "abbr note note";
+  column-gap: var(--s3); row-gap: 4px; align-items: center; }
+.sw-abbr { grid-area: abbr; align-self: start; padding: 6px 0; text-align: center; font-weight: 800; letter-spacing: .08em;
+  border: 2px solid currentColor; border-radius: 4px; }
+.sw-row.unmeasured .sw-abbr { border-style: dashed; }
+.sw-name { grid-area: name; font-weight: 700; }
+.sw-value { grid-area: value; font-family: var(--display); font-size: 1.7rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.sw-gain { font-family: var(--body); font-size: .85rem; font-weight: 700; }
+.sw-bar { grid-area: bar; }
+.sw-note { grid-area: note; font-size: .85rem; }
+.sw-foot { display: flex; flex-wrap: wrap; justify-content: space-around; gap: var(--s3); margin-top: var(--s5); padding-top: var(--s3); border-top: 1px solid currentColor; }
+.sw-foot b { margin-left: var(--s1); font-family: var(--display); font-weight: 400; font-size: 1.35rem; }
+
+/* ---------- The training plan on the Map ---------- */
+
+.plan-mini .row { margin-top: var(--s1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .card.go, .technique .t-name::before, .check .box, .pip { transition: none; }
+  .card.go:hover { transform: none; }
+}

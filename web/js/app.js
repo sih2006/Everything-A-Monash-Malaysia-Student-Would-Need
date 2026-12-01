@@ -13,7 +13,8 @@ import { createAppViewModel } from './viewmodels/appViewModel.js';
 import { layoutLife } from './viewmodels/lifeTree.js';
 import { presentGrades, presentMap } from './viewmodels/present.js';
 import { createMapCamera, mapView, placeStops, stopDetail } from './views/mapView.js';
-import { budgetView, foodView, gradesView, healthView, homeView } from './views/screens.js';
+import { budgetView, foodView, gradesView, homeView } from './views/screens.js';
+import { healthView } from './views/healthView.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -201,6 +202,18 @@ const COMMANDS = {
   quickAddFood: (f, d) => vm.quickAddFood(d.id, $('select[name="quickMeal"]', view)?.value ?? 'Snack'),
   quickAddPreset: (f, d) => vm.quickAddPreset(d.name, $('select[name="quickMeal"]', view)?.value ?? 'Snack'),
   setFoodTab: (f, d) => vm.setFoodTab(d.tab),
+  setHealthTab: (f, d) => vm.setHealthTab(d.tab, d.sub),
+  // From the Map: open Health on a tab.
+  openHealth: (f, d) => { vm.setHealthTab(d.tab, d.sub); location.hash = '#health'; },
+  // Opens a technique's guide and scrolls to it.
+  showTechnique: (f, d) => {
+    if (!vm.showTechnique(d.id)) return;
+    const card = document.getElementById(`tech-${d.id}`);
+    card?.setAttribute('open', '');
+    card?.scrollIntoView({ block: 'start' });
+  },
+  tickCheck: (f, d) => vm.tickCheck(d.item, Number(d.count)),
+  deleteTest: (f, d) => vm.deleteTest(Number(d.id)),
   setPlaceFilter: (f, d) => vm.setPlaceFilter(d.key, d.value),
   clearHome: () => vm.clearHome(),
   selectPlace: (f, d) => vm.selectPlace(d.name),

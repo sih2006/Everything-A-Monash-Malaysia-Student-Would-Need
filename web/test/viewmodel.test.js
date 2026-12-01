@@ -547,6 +547,30 @@ test('export hands back the file; import refuses text that is not an export and 
   assert.equal(vm.state.notice, 'Your data was loaded from the file.');
 });
 
+test('health: the tab is kept, ticks go to the day shown, and each plan form sends only its own part', async () => {
+  const sent = [];
+  const answer = (name) => (...args) => { sent.push([name, ...args]); return Promise.resolve(health()); };
+  const { vm, saved } = setup({ tickCheck: answer('tickCheck'), saveFitness: answer('saveFitness'), addFitnessTest: answer('addFitnessTest') });
+  await vm.load();
+  vm.setHealthTab('physical', 'gear');
+  assert.deepEqual([vm.state.healthTab, vm.state.healthSub.physical, saved.get('healthTab'), saved.get('healthSub.physical')], ['physical', 'gear', 'physical', 'gear']);
+  vm.setHealthTab('stats', 'gear');                    // Stats has no small tabs: the tab changes, nothing else
+  assert.deepEqual([vm.state.healthTab, vm.state.healthSub.physical], ['stats', 'gear']);
+  await vm.tickCheck('pushups', 2);
+  await vm.saveFitnessPlan({ start: '2026-12-07' });
+  await vm.saveFitnessPlan({ 'past:pushups': '35', 'past:rope': '' });   // the old records form has no start day
+  await vm.saveGear({ 'gear:Jump rope': 'on', 'gear:Stairs': 'on' });
+  await vm.logTest({ test: 'plank', value: '62', date: '' });
+  assert.deepEqual(sent, [
+    ['tickCheck', overview().health.date, 'pushups', 2],
+    ['saveFitness', { start: '2026-12-07' }],
+    ['saveFitness', { pastBest: { pushups: 35 } }],
+    ['saveFitness', { gear: ['Jump rope', 'Stairs'] }],
+    ['addFitnessTest', { test: 'plank', value: 62, date: overview().health.date }]
+  ]);
+  assert.equal(await vm.logTest({ test: 'plank', value: 'a lot' }), false);
+});
+
 test('a category can be kept apart, counted again, hidden and shown again', async () => {
   const sent = [];
   const answer = (name) => (...args) => { sent.push([name, ...args]); return Promise.resolve(budget()); };

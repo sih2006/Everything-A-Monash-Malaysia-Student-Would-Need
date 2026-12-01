@@ -1154,17 +1154,11 @@ const FOOD_TAB_VIEWS = { today: foodToday, progress: foodProgress, eat: foodEat,
 
 // ================= health =================
 
-export function healthView(state) {
-  const h = state.views.health ?? state.overview.health;
-  const isCurrent = !state.views.health;
+// The Health screen itself is in healthView.js. These two parts are used there:
+// today's numbers (on the Tracker) and the log of charts, workouts and targets (on Physical, Log).
+export function healthNumbers(h, isCurrent) {
   const when = isCurrent ? 'today' : `on ${dayText(h.date)}`;
-  const clock = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
-  const stepsMax = Math.max(10000, h.stepTarget, ...h.week.map((d) => d.steps ?? 0));
-  const sleepMax = Math.max(540, h.sleepTargetMinutes, ...h.week.map((d) => d.sleepMinutes ?? 0));
   return `
-    ${pageHead('Health', 'Type in your numbers for now. Reading them from your phone comes with the Android app.', mood('t-health', 'No mascot yet', 'not designed'))}
-    ${periodNav('health', isCurrent ? `Today, ${dayText(h.date)}` : dayText(h.date), isCurrent, 'day')}
-
     <section class="grid stats" aria-label="Today">
       <div class="card">
         <div class="card-head"><div class="label">Steps ${when}</div>${h.steps === null || !h.stepTarget ? '' : chip(h.stepsOk ? { text: 'Target reached', tone: 'good' } : { text: 'Behind', tone: 'warn' })}</div>
@@ -1213,8 +1207,14 @@ export function healthView(state) {
         ${field('Water (ml)', 'waterMl', `inputmode="numeric" value="${h.waterMl ?? ''}"`)}
         <button class="btn primary" type="submit">Save</button>
       </form>
-    </section>
+    </section>`;
+}
 
+export function healthLog(h, isCurrent) {
+  const clock = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+  const stepsMax = Math.max(10000, h.stepTarget, ...h.week.map((d) => d.steps ?? 0));
+  const sleepMax = Math.max(540, h.sleepTargetMinutes, ...h.week.map((d) => d.sleepMinutes ?? 0));
+  return `
     <section class="grid wide">
       <div class="card">
         <h2>Steps this week</h2>

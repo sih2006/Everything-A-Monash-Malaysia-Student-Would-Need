@@ -8,6 +8,7 @@ import { clamp, esc } from '../format.js';
 import { MAP_KINDS, presentMap } from '../viewmodels/present.js';
 import { ICON, bar, chip, pageHead } from './parts.js';
 import { lifeView } from './lifeView.js';
+import { planLine } from '../viewmodels/health.js';
 
 const STEP = 250, PAD = 150, HEIGHT = 400, MIDDLE = 180;
 const PIN_HALF = { done: 38, ahead: 38, now: 54, goal: 84 };
@@ -95,6 +96,7 @@ export function mapView(state, selected) {
       <p>${esc(map.summary)}</p>
       ${map.stops.length ? bar(map.progress, map.tone) : ''}
     </section>
+    ${state.mapKind === 'health' ? planCard(state.overview.health) : ''}
 
     ${stops.length === 0 ? '' : `
     <section class="mapbox ${state.mapFull ? 'full' : ''}" aria-label="Your path to the goal">
@@ -125,6 +127,21 @@ export function mapView(state, selected) {
       </div>
     <section class="here" id="mapDetail" aria-live="polite">${stopDetail(stops[chosen])}</section>
     </section>`}`;
+}
+
+// On the Health path: how far through the training plan, with a way into each part of the Health screen.
+function planCard(h) {
+  const f = h?.fitness;
+  if (!f) return '';
+  const line = planLine(f);
+  const go = (tab, sub, label) => `<button type="button" class="btn quiet" data-action="openHealth" data-tab="${tab}" ${sub ? `data-sub="${sub}"` : ''}>${label}</button>`;
+  return `
+    <section class="card plan-mini">
+      <div class="card-head"><h2>Training plan</h2>${chip({ text: `Level ${f.level}`, tone: '' })}</div>
+      <p><strong>${esc(line.title)}.</strong> ${f.start ? `${f.progress.done} of ${f.progress.of} days trained, ${f.streak} in a row.` : esc(line.text)}</p>
+      ${f.start ? bar(f.progress.percent) : ''}
+      <div class="row">${go('tracker', null, 'Tracker')}${go('physical', 'plan', 'Physical plan')}${go('mental', 'plan', 'Mental')}${go('stats', null, 'Stats')}</div>
+    </section>`;
 }
 
 // Holds where the map is looking: how far it has moved (x, y) and how much it is zoomed (k).
