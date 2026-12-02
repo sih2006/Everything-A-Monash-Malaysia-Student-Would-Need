@@ -66,6 +66,7 @@ export function createAppViewModel({ api, storage, onChange = () => {} }) {
     foodTab: isFoodTab(storage.get('foodTab')) ? storage.get('foodTab') : 'today',   // the Food tab that is open
     healthTab: isHealthTab(storage.get('healthTab')) ? storage.get('healthTab') : 'tracker',   // the Health tab that is open
     // The small tabs inside Physical and Mental.
+    statScene: storage.get('statScene') === 'mind' ? 'mind' : 'body',   // Stats shows the body or the mind
     healthSub: {
       physical: isSubTab('physical', storage.get('healthSub.physical')) ? storage.get('healthSub.physical') : 'plan',
       mental: isSubTab('mental', storage.get('healthSub.mental')) ? storage.get('healthSub.mental') : 'plan'
@@ -602,6 +603,16 @@ export function createAppViewModel({ api, storage, onChange = () => {} }) {
       this.setHealthTab(technique.area, 'techniques');
       return true;
     },
+    // Body or mind on Stats. The view switches it with an animation, so this does not redraw.
+    setStatScene(scene) {
+      state.statScene = scene === 'mind' ? 'mind' : 'body';
+      storage.set('statScene', state.statScene);
+    },
+    // A technique guide marked as learned, or not. It counts towards Skills.
+    toggleLearned: (id) => act('health', () => {
+      const learned = state.overview.health?.fitnessSetup?.learned ?? [];
+      return api.saveFitness({ learned: learned.includes(id) ? learned.filter((x) => x !== id) : [...learned, id] });
+    }),
     // A tick on the day shown. Push-up sets are a count; 0 clears.
     tickCheck: (item, count) => act('health', () => api.tickCheck(shown('health').date, item, count)),
     logTest: (f) => act('health', () => {

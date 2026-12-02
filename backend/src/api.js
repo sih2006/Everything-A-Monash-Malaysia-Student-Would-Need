@@ -8,7 +8,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { inTransaction } from './db.js';
-import { ACCOUNT_KINDS, WORKOUT_KINDS, accountSummary, addDays, incomeSummary, keepApart, monthlySpending, spendingSpans, budgetSummary, foodPeriods, foodPlaces, foodSummary, suggestRegulars, suggestMeals, yearMoney, targetsFromGoal, fitnessStatus, resultAt, roundResult, ACTIVITY, FOOD_PRIORITIES, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange } from './domain.js';
+import { ACCOUNT_KINDS, WORKOUT_KINDS, accountSummary, addDays, incomeSummary, keepApart, monthlySpending, spendingSpans, budgetSummary, foodPeriods, foodPlaces, foodSummary, suggestRegulars, suggestMeals, yearMoney, targetsFromGoal, fitnessStatus, ACTIVITY, FOOD_PRIORITIES, healthSummary, isDay, isMonth, monthRange, todayIn, weekRange } from './domain.js';
 import { EngineMissing } from './engine.js';
 import { HttpError, check, createRouter, readJson, sendJson, sendStatic } from './http.js';
 import { lifeTree } from './life.js';
@@ -17,6 +17,9 @@ import { PRESET_MEALS } from './meals.js';
 import { AREAS, CHECKED, EDGE, PLACES } from './places.js';
 import { EQUIPMENT, INGREDIENTS, RECIPES } from './recipes.js';
 import * as TRAINING from './training.js';
+import * as IMPROVER from './improver/statsData.js';
+import * as CONTENT from './improver/testContent.js';
+import { resultAt, roundResult } from './improver/stats.js';
 import { loadDemo } from './seed.js';
 
 // The app's version is kept in one place, backend/package.json.
@@ -629,23 +632,52 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
     });
   }
   // The training plan: the day's check list, the streak, the stats, and the plan and technique guides.
-  const FITNESS_DEFAULT = { start: null, gear: [], pastBest: {} };
+  const FITNESS_DEFAULT = { start: null, gear: [], pastBest: {}, learned: [] };
   const fitnessSetup = () => ({ ...FITNESS_DEFAULT, ...store.getSetting('fitness', {}) });
   const SCALE = [1, 10, 25, 50, 75, 90, 99];
   const GUIDE = {
     gear: TRAINING.GEAR, sessions: TRAINING.SESSIONS, abs: TRAINING.ABS, flexibility: TRAINING.FLEXIBILITY, split: TRAINING.SPLIT,
     dayShape: TRAINING.DAY_SHAPE, ladder: TRAINING.PUSHUP_LADDER, weekFocus: TRAINING.WEEK_FOCUS, progressions: TRAINING.PROGRESSIONS,
     recoveryStart: TRAINING.RECOVERY_START, rules: TRAINING.RULES, expect: TRAINING.EXPECT, mentalFocus: TRAINING.MENTAL_FOCUS,
-    checks: TRAINING.CHECKS, tests: TRAINING.TESTS, stats: TRAINING.STATS, titles: TRAINING.TITLES,
-    techniques: TRAINING.TECHNIQUES, groups: TRAINING.TECHNIQUE_GROUPS, planDays: TRAINING.PLAN_DAYS, checkEvery: TRAINING.CHECK_EVERY, ratingMax: TRAINING.RATING_MAX,
+    checks: TRAINING.CHECKS, tests: IMPROVER.TESTS, stats: IMPROVER.STATS, titles: IMPROVER.TITLES, signals: IMPROVER.SIGNALS, content: CONTENT,
+    techniques: TRAINING.TECHNIQUES, groups: TRAINING.TECHNIQUE_GROUPS, planDays: TRAINING.PLAN_DAYS, checkEvery: IMPROVER.CHECK_EVERY, ratingMax: IMPROVER.RATING_MAX,
     // What a few ratings stand for on each test, for the table on Stats.
-    scale: { ratings: SCALE, rows: TRAINING.TESTS.map((t) => ({ name: t.name, unit: t.unit, gym: Boolean(t.needs), values: SCALE.map((r) => roundResult(t, resultAt(t, r))) })) }
+    scale: { ratings: SCALE, rows: IMPROVER.TESTS.filter((t) => t.can).map((t) => ({ name: t.name, unit: t.unit, gym: Boolean(t.needs), values: SCALE.map((r) => roundResult(t, resultAt(t, r))) })) }
   };
+  // What the tracker knows about daily life, for the improver's stats: food against its targets, sleep, water,
+  // steps, workouts, could-cut spending and the WAM. The improver only reads it.
+  function lifeFor(date) {
+    const from = addDays(date, -400);
+    const food = new Map();
+    for (const e of store.listFoodLogAll()) {
+      if (e.date < from || e.date > date) continue;
+      const d = food.get(e.date) ?? { date: e.date, kcal: 0, protein: 0 };
+      d.kcal += e.kcal; d.protein += e.protein;
+      food.set(e.date, d);
+    }
+    const hidden = store.getSetting('budget.hidden', []).map((n) => n.toLowerCase());
+    const leaveOut = store.getSetting('budget.leaveOut', []).map((n) => n.toLowerCase());
+    const essential = new Set(store.listCategories().filter((c) => c.essential).map((c) => c.id));
+    const spent = store.listTransactions(from, date).filter((t) => !hidden.includes(t.category.toLowerCase()) && !leaveOut.includes(t.category.toLowerCase()));
+    let wam = null;
+    try {
+      const report = academicsReport();
+      wam = report.current?.wam ?? report.finished?.wam ?? null;
+    } catch { wam = null; }   // no engine or no grades: the stat just leaves grades out
+    return {
+      food: { targets: store.getSetting('food.targets', { kcal: 0, protein: 0 }), days: [...food.values()] },
+      health: { targets: store.getSetting('health.targets', {}), days: store.listHealthDays(from, date) },
+      workouts: store.listWorkouts(from, date).map((w) => w.date),
+      spending: spent.length ? { from: spent.at(-1).date, to: spent[0].date, days: [...new Set(spent.filter((t) => !essential.has(t.categoryId)).map((t) => t.date))] } : null,
+      wam: Number.isFinite(wam) && wam > 0 ? wam : null
+    };
+  }
   function healthFor(date) {
     const setup = fitnessSetup();
     return {
       ...healthNumbers(date),
-      fitness: fitnessStatus({ day: date, start: setup.start, checks: store.listPlanChecks(addDays(date, -400), date), tests: store.listFitnessTests(), pastBest: setup.pastBest }),
+      fitness: fitnessStatus({ day: date, start: setup.start, checks: store.listPlanChecks(addDays(date, -400), date), tests: store.listFitnessTests(), pastBest: setup.pastBest,
+        life: lifeFor(date), learned: setup.learned.length }),
       fitnessSetup: setup,
       guide: GUIDE
     };
@@ -658,7 +690,7 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
   const pastBests = (value) => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new HttpError(400, 'invalid', 'Old bests must be a list of tests.', 'pastBest');
     const out = {};
-    for (const test of TRAINING.TESTS) {
+    for (const test of IMPROVER.TESTS.filter((t) => t.kind === 'number')) {
       if (value[test.id] !== undefined && value[test.id] !== null && value[test.id] !== '') out[test.id] = check.number(value[test.id], test.id, { min: 0, max: 100000 });
     }
     return out;
@@ -757,10 +789,10 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
   });
 
   route('POST', '/api/fitness/tests', ({ body }) => {
-    const test = TRAINING.TESTS.find((x) => x.id === body.test);
+    const test = IMPROVER.TESTS.find((x) => x.id === body.test);
     if (!test) throw new HttpError(400, 'invalid', 'Pick one of the tests.', 'test');
     const date = dayOf(body.date);
-    store.insertFitnessTest({ date, test: test.id, value: check.number(body.value, 'value', { min: 0, max: 100000 }) });
+    store.insertFitnessTest({ date, test: test.id, value: check.number(body.value, 'value', { min: test.min ?? 0, max: 100000 }) });
     return healthFor(today());
   });
 
@@ -778,6 +810,10 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
     }
     if (body.gear !== undefined) setup.gear = knownGear(body.gear);
     if (body.pastBest !== undefined) setup.pastBest = pastBests(body.pastBest);
+    if (body.learned !== undefined) {
+      if (!Array.isArray(body.learned)) throw new HttpError(400, 'invalid', 'Learned techniques must be a list.', 'learned');
+      setup.learned = TRAINING.TECHNIQUES.map((t) => t.id).filter((id) => body.learned.includes(id));
+    }
     store.setSetting('fitness', setup);
     return healthFor(today());
   });
@@ -917,7 +953,8 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
     }
     if (s.fitness) {
       const fz = s.fitness;
-      settings.fitness = { start: fz.start === null || fz.start === undefined ? null : day(fz.start, 'start'), gear: knownGear(fz.gear ?? []), pastBest: pastBests(fz.pastBest ?? {}) };
+      settings.fitness = { start: fz.start === null || fz.start === undefined ? null : day(fz.start, 'start'), gear: knownGear(fz.gear ?? []), pastBest: pastBests(fz.pastBest ?? {}),
+        learned: Array.isArray(fz.learned) ? TRAINING.TECHNIQUES.map((t) => t.id).filter((id) => fz.learned.includes(id)) : [] };
     }
     if (s['health.targets']) {
       const h = s['health.targets'];
@@ -1066,8 +1103,8 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       return { day: day(c.day, 'day'), item: item.id, count: check.number(c.count, 'count', { min: 1, max: item.sets ? 10 : 1, whole: true }) };
     });
     const fitnessTests = list('fitnessTests', 20000).map((x) => {
-      if (!TRAINING.TESTS.some((test) => test.id === x.test)) throw new HttpError(400, 'invalid', 'A fitness test in the file is damaged.');
-      return { date: day(x.date, 'date'), test: x.test, value: check.number(x.value, 'value', { min: 0, max: 100000 }) };
+      if (!IMPROVER.TESTS.some((test) => test.id === x.test)) throw new HttpError(400, 'invalid', 'A fitness test in the file is damaged.');
+      return { date: day(x.date, 'date'), test: x.test, value: check.number(x.value, 'value', { min: -100, max: 100000 }) };
     });
 
     const accounts = list('accounts', 100).map((a) => ({
