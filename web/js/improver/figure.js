@@ -1,5 +1,5 @@
 // The status window's figure: a see-through 3D body with the body stats on it. Switching to Mind moves the camera
-// up to the head, where a brain sits under a glass dome with the mind stats around it.
+// up and round to the right side of the head, where a brain sits under a glass dome with the mind stats around it.
 // Drawn in code with plain WebGL (no packages): the body is a few rounded shapes blended into one, and the
 // shader colours it like the background, with only a soft gradient at its edges. No art and no face.
 import { esc } from '../format.js';
@@ -8,8 +8,9 @@ import { esc } from '../format.js';
 const ANCHORS = {
   STR: [0.22, 1.22, 0.04], STA: [-0.07, 1.31, 0.1], AGI: [-0.28, 0.9, 0.04], VIT: [0.1, 0.68, 0.07],
   COR: [0, 1.07, 0.09], FLX: [-0.1, 0.3, 0.05],
-  SKL: [0, 1.79, 0], DIS: [-0.09, 1.75, 0], WIL: [0.09, 1.75, 0], FOC: [0, 1.69, 0.09],
-  KNW: [-0.13, 1.66, 0], CRE: [0.13, 1.66, 0], ANA: [-0.07, 1.58, 0.06], WEL: [0.07, 1.58, 0.06]
+  // The mind stats are seen from the right side of the head, so they spread front to back (z) and up and down.
+  SKL: [0.02, 1.79, 0], DIS: [0.02, 1.75, 0.09], WIL: [0.02, 1.75, -0.09], FOC: [0.09, 1.68, 0],
+  KNW: [0.02, 1.66, 0.12], CRE: [0.02, 1.66, -0.12], ANA: [0.07, 1.58, 0.07], WEL: [0.07, 1.58, -0.07]
 };
 
 const pin = (s) => `<span class="fig-pin ${s.measured ? '' : 'unrated'}" data-id="${esc(s.id)}" data-area="${esc(s.area)}" title="${esc(s.name)}">
@@ -25,19 +26,19 @@ export function figureView(stats) {
 
 const FOV = 30 * Math.PI / 180, FOCAL = 1 / Math.tan(FOV / 2);
 const BODY_VIEW = { y: 0.9, dist: 3.75, pitch: 0.05 };
-const MIND_VIEW = { y: 1.66, dist: 0.98, pitch: 0.2 };
+const MIND_VIEW = { y: 1.66, dist: 0.98, pitch: 0.06, yaw: Math.PI / 2 };
 const MOVE_MS = 1800;
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-// t goes from 0 (whole body) to 1 (the head). The target height moves a little ahead of the zoom,
-// so the head stays in view the whole way up.
+// t goes from 0 (whole body) to 1 (the head). The camera keeps turning the way it started, to the right,
+// and ends at the side of the head. The target height moves a little ahead of the zoom, so the head stays in view.
 export function cameraAt(t, seconds, still = false) {
   const up = 1 - (1 - t) ** 2;
   const y = mix(BODY_VIEW.y, MIND_VIEW.y, up);
   const dist = Math.exp(mix(Math.log(BODY_VIEW.dist), Math.log(MIND_VIEW.dist), t));
   const pitch = mix(BODY_VIEW.pitch, MIND_VIEW.pitch, t);
-  const yaw = (still ? 0 : mix(0.3, 0.22, t) * Math.sin(seconds * 0.3)) + 0.7 * Math.sin(Math.PI * t);
+  const yaw = (still ? 0 : mix(0.3, 0.2, t) * Math.sin(seconds * 0.3)) + MIND_VIEW.yaw * t;
   const eye = [Math.sin(yaw) * Math.cos(pitch) * dist, y + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist];
   const fwd = norm([-eye[0], y - eye[1], -eye[2]]);
   const right = norm(cross(fwd, [0, 1, 0]));

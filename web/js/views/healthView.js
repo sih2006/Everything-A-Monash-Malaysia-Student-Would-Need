@@ -342,7 +342,6 @@ const statRow = (r) => `
     <span class="sw-abbr">${esc(r.id)}</span>
     <span class="sw-name">${esc(r.name)}</span>
     <span class="sw-value">${r.rating ?? '?'}${r.change ? ` <small class="sw-gain">${r.change > 0 ? '+' : ''}${r.change}</small>` : ''}</span>
-    <span class="sw-bar">${bar(r.percent)}</span>
     <span class="sw-note">${esc(r.note)}</span>
     ${r.aim ? `<span class="sw-aim">${esc(r.aim)}</span>` : ''}
   </li>`;
@@ -378,7 +377,6 @@ function stats(h, state) {
         <p class="sw-tag">Status</p>
         <h2 id="sw-title"><span class="sw-level">Lv. ${f.level}</span> <span class="sw-title">${esc(f.title)}</span></h2>
         <p class="sw-sub">${f.check.provisional ? 'Provisional' : `Check ${f.check.number}`} · ${f.rated} of ${f.stats.length} stats rated${f.nextTitle ? ` · ${f.nextTitle.away} levels to ${esc(f.nextTitle.title)}` : ''}</p>
-        ${bar(f.levelPercent)}
       </header>
       <div class="sw-scenes" role="group" aria-label="Show the stats of">${sceneButton('body', 'Body')}${sceneButton('mind', 'Mind')}</div>
       ${figureView(f.stats)}

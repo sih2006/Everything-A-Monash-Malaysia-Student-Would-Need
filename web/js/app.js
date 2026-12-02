@@ -394,6 +394,37 @@ themeButton.addEventListener('click', () => {
   storage.set('theme', root.dataset.theme === 'dark' ? 'light' : 'dark');
   applyLook(root.dataset.look);
 });
+// The side menu on a computer: kept open, or hidden until you point at the left edge (the default).
+const sideButton = $('#toggleSide');
+const syncSide = () => sideButton.setAttribute('aria-pressed', String(root.dataset.side === 'open'));
+sideButton.addEventListener('click', () => {
+  root.dataset.side = root.dataset.side === 'open' ? 'auto' : 'open';
+  storage.set('sideOpen', root.dataset.side === 'open' ? 'yes' : 'no');
+  syncSide();
+});
+syncSide();
+// Drag the menu's right edge, or use the arrow keys on it, to change its width.
+const sideSize = $('.side-size');
+const setSideWidth = (px) => {
+  const w = clamp(Math.round(px), 200, 420);
+  root.style.setProperty('--side-w', w + 'px');
+  storage.set('sideWidth', String(w));
+};
+sideSize.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  sideSize.setPointerCapture(e.pointerId);
+  root.classList.add('side-sizing');
+  const move = (ev) => setSideWidth(ev.clientX);
+  const end = () => { root.classList.remove('side-sizing'); sideSize.removeEventListener('pointermove', move); };
+  sideSize.addEventListener('pointermove', move);
+  sideSize.addEventListener('pointerup', end, { once: true });
+  sideSize.addEventListener('pointercancel', end, { once: true });
+});
+sideSize.addEventListener('keydown', (e) => {
+  const now = $('.side').getBoundingClientRect().width;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setSideWidth(now + (e.key === 'ArrowRight' ? 16 : -16)); }
+});
+
 lookSelect.value = root.dataset.look || 'tropical';
 lookSelect.addEventListener('change', () => { storage.set('look', lookSelect.value); applyLook(lookSelect.value); });
 

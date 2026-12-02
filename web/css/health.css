@@ -107,13 +107,8 @@
 
 /* ---------- The status window ---------- */
 
-.status-window { position: relative; margin: var(--s2) 5px var(--s5); padding: var(--s6) var(--s5) var(--s5);
-  background: var(--ink); color: var(--surface); border-radius: 6px;
-  box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px var(--mango); }
-/* Corner brackets, like a game's system window. */
-.status-window::before, .status-window::after { content: ''; position: absolute; width: 24px; height: 24px; border: 3px solid var(--mango); }
-.status-window::before { top: 10px; left: 10px; border-right: 0; border-bottom: 0; }
-.status-window::after { bottom: 10px; right: 10px; border-left: 0; border-top: 0; }
+/* No box of its own: the window sits straight on the page background, in the page's colours. */
+.status-window { position: relative; margin: var(--s2) 0 var(--s5); padding: var(--s4) 0; background: none; color: var(--ink); }
 .sw-head { text-align: center; padding-bottom: var(--s4); border-bottom: 1px solid currentColor; }
 .sw-tag { display: inline-block; margin: 0 0 var(--s2); padding: 2px 16px; border: 2px solid currentColor; border-radius: 4px;
   font-weight: 700; font-size: .85rem; letter-spacing: .3em; text-transform: uppercase; }
@@ -121,7 +116,7 @@
 .sw-level { white-space: nowrap; }
 .sw-sub { margin: var(--s1) 0 var(--s3); }
 .sw-stats { list-style: none; margin: var(--s4) 0 0; padding: 0; display: grid; gap: var(--s4); }
-.sw-row { display: grid; grid-template-columns: 3.6rem 1fr auto; grid-template-areas: "abbr name value" "abbr bar bar" "abbr note note" "abbr aim aim";
+.sw-row { display: grid; grid-template-columns: 3.6rem 1fr auto; grid-template-areas: "abbr name value" "abbr note note" "abbr aim aim";
   column-gap: var(--s3); row-gap: 4px; align-items: center; }
 .sw-abbr { grid-area: abbr; align-self: start; padding: 6px 0; text-align: center; font-weight: 800; letter-spacing: .08em;
   border: 2px solid currentColor; border-radius: 4px; }
@@ -129,7 +124,6 @@
 .sw-name { grid-area: name; font-weight: 700; }
 .sw-value { grid-area: value; font-family: var(--display); font-size: 1.7rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .sw-gain { font-family: var(--body); font-size: .85rem; font-weight: 700; }
-.sw-bar { grid-area: bar; }
 .sw-note { grid-area: note; font-size: .85rem; }
 .sw-foot { display: flex; flex-wrap: wrap; justify-content: space-around; gap: var(--s3); margin-top: var(--s5); padding-top: var(--s3); border-top: 1px solid currentColor; }
 .sw-foot b { margin-left: var(--s1); font-family: var(--display); font-weight: 400; font-size: 1.35rem; }
@@ -149,15 +143,15 @@
 .check-banner h2 { margin: 0; }
 .check-banner p { margin: var(--s1) 0 0; }
 .sw-of { font-family: var(--body); font-size: .8rem; opacity: .75; margin-left: 2px; }
-.sw-aim { grid-area: aim; font-size: .9rem; font-weight: 700; padding-left: var(--s2); border-left: 3px solid var(--mango); }
+.sw-aim { grid-area: aim; font-size: .9rem; font-weight: 700; padding-left: var(--s2); border-left: 3px solid color-mix(in srgb, var(--ink) 40%, transparent); }
 
 /* ---------- The figure: body, then mind ---------- */
 
 .sw-scenes { display: flex; justify-content: center; gap: var(--s2); margin: var(--s4) 0 var(--s2); }
 .sw-scene { min-width: 6.5rem; min-height: 44px; padding: var(--s2) var(--s4); border: 2px solid currentColor; border-radius: 999px;
   background: transparent; color: inherit; font: inherit; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
-.sw-scene[aria-pressed="true"] { background: var(--mango); border-color: var(--mango); color: #14312A; }
-.sw-scene:focus-visible { outline: 3px solid var(--mango); outline-offset: 3px; }
+.sw-scene[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.sw-scene:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
 .fig { position: relative; width: min(100%, 300px); margin: var(--s2) auto var(--s3); aspect-ratio: 300 / 430; }
 .fig-canvas { display: block; width: 100%; height: 100%; }
@@ -165,8 +159,8 @@
 
 /* The labels are placed by figure.js as the model turns, so they start hidden. */
 .fig-pin { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: baseline; gap: 4px;
-  padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--surface) 45%, transparent); border-radius: 4px;
-  background: color-mix(in srgb, var(--ink) 80%, transparent); color: var(--surface);
+  padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 4px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent); color: var(--ink);
   font-size: .8rem; line-height: 1.3; white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; }
 .fig-pin b { letter-spacing: .06em; }
 .fig-pin span { font-family: var(--display); font-size: 1rem; }

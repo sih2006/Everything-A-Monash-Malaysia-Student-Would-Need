@@ -200,7 +200,7 @@ body, .side, .nav, .card, .petal, .banner, .mapview, .here { transition: backgro
 /* ---------- Desktop: sidebar ---------- */
 
 @media (min-width: 960px) {
-  .app { display: grid; grid-template-columns: 264px minmax(0, 1fr); padding-bottom: 0; }
+  .app { display: grid; grid-template-columns: var(--side-w, 264px) minmax(0, 1fr); padding-bottom: 0; }
   .side {
     position: sticky; top: 0; height: 100dvh;
     flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: var(--s6);
@@ -223,7 +223,29 @@ body, .side, .nav, .card, .petal, .banner, .mapview, .here { transition: backgro
   #toggleThemeLabel, #toggleNumbersLabel { position: static; width: auto; height: auto; clip-path: none; }
   select.tool { max-width: none; }
   #view { padding: var(--s6) var(--s7) var(--s7); }
+
+  .side-edge { display: none; }   /* only used while the menu hides */
+
+  /* Drag the right edge to change the menu's width. */
+  .side-size { position: absolute; top: 0; right: -5px; width: 10px; height: 100%; cursor: col-resize; z-index: 2; }
+  .side-size::after { content: ''; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; background: transparent; transition: background var(--fast) var(--ease); }
+  .side-size:hover::after, .side-size:focus-visible::after, .side-sizing .side-size::after { background: var(--muted); }
+  .side-size:focus-visible { outline: none; }
+  .side-sizing, .side-sizing * { cursor: col-resize !important; user-select: none; }
+
+  /* Hidden by default: the menu waits off screen and slides out when you point at the left edge
+     or move into it with the keyboard. "Keep menu open" puts it back in the page. */
+  [data-side="auto"] .app { grid-template-columns: minmax(0, 1fr); }
+  [data-side="auto"] .side { position: fixed; left: 0; top: 0; z-index: 30; width: var(--side-w, 264px);
+    transform: translateX(-100%); transition: transform 260ms var(--ease), background-color 320ms ease;
+    box-shadow: 0 0 40px rgb(0 0 0 / 0); }
+  [data-side="auto"] .side-edge { position: fixed; left: 0; top: 0; bottom: 0; width: 14px; z-index: 29; display: block; }
+  [data-side="auto"] :is(.side-edge:hover + .side, .side:hover, .side:has(:focus-visible), .side-sizing .side) {
+    transform: none; box-shadow: 0 0 40px rgb(0 0 0 / .18); }
 }
+/* On a phone the menu is the bar at the bottom, so these are not needed. */
+@media (max-width: 959.98px) { .side-edge, .side-size, .side-only { display: none; } }
+@media (prefers-reduced-motion: reduce) { [data-side="auto"] .side { transition: none; } }
 
 /* ---------- Type ---------- */
 
