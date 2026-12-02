@@ -229,11 +229,10 @@ A change to grades returns the whole new grades report, so the screen can redraw
 
 | Method and address | Body | What it does |
 |---|---|---|
-| `GET /api/health?date=YYYY-MM-DD` | | The week that holds the day. Also `fitness` (where the day is in the training plan, its check list, the streak, the stats and level, and the tests), `fitnessSetup` (start day, equipment, old bests) and `guide` (the plan and the technique guides from `backend/src/training.js`) |
+| `GET /api/health?date=YYYY-MM-DD` | | The week that holds the day. Also `fitness` (where the day is in the training plan, its check list, the streak and the week), `fitnessSetup` (start day, equipment, learned techniques, and old bests kept from before the improver moved out) and `guide` (the plan and the technique guides from `backend/src/training.js`) |
 | `PUT /api/fitness/checks/:day` | `item`, `count` | Ticks an item of the day's check list. Push-up sets are a count up to 10; 0 clears. Never a future day |
-| `POST /api/fitness/tests` | `test`, `value`, `date` | Saves a test result. The tests are listed in `backend/src/improver/statsData.js`: body tests typed in, and mind tests scored in the app (most out of 100). Sit and reach may be below zero |
-| `DELETE /api/fitness/tests/:id` | | Removes a test |
-| `PUT /api/fitness/settings` | any of `start`, `gear`, `pastBest`, `learned` | The plan's Day 1 (or `null`), the equipment ticked (known names only), old bests by test, and technique guides marked learned (known ids only). What is not sent is kept |
+| `PUT /api/fitness/settings` | any of `start`, `gear`, `learned` | The plan's Day 1 (or `null`), the equipment ticked (known names only), and technique guides marked learned (known ids only). What is not sent is kept |
+| `GET /api/improver/life?date=YYYY-MM-DD` | | Read-only, for the improver ([ADR-0010](../adr/0010-tracker-and-improver.md)): the plan's `start`, the `checks` of the last 400 days, `learned`, `gear`, the technique `cues`, the `plan` streak, `life` (food, health, workouts, could-cut spending, WAM) and `legacy` (tests and old records from before the split, copied once). Never a future day |
 | `PUT /api/health/settings` | `stepTarget`, `sleepTargetMinutes`, `workoutTarget` | Sets the targets |
 | `PUT /api/health/settings` (more) | also `waterTarget` (ml), `weightGoalKg`, `heightCm` | Water target, goal weight and height (for BMI) |
 | `PUT /api/health/days/:day` | any of `steps`, `sleepMinutes`, `restingHr`, `weightKg`, `waterMl` | Saves a day. Values left out are kept |

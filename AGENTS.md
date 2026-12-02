@@ -44,8 +44,7 @@ These are not suggestions. The owner stated each one.
 | A grade rule, GPA, CGPA, WAM, a verdict | `core/src/lib/` and `core/include/tracker/` only | `core/build/tracker_tests`, `core/tests/blackbox.py` |
 | A budget, food or health rule | `backend/src/domain.js` (pure functions) | `backend/test/domain.test.js` |
 | The training plan and technique guides | `backend/src/training.js` (data) | `backend/test/domain.test.js` |
-| The improver: stats, tests, ratings | `backend/src/improver/` (statsData, testContent, stats); it reads the tracker only through `lifeFor` in `api.js` ([ADR-0010](docs/adr/0010-tracker-and-improver.md)) | `backend/test/domain.test.js` |
-| The stats figure and the mind tests on screen | `web/js/improver/` (figure.js, runner.js) | Checked in a browser |
+| The improver's way in | `GET /api/improver/life` in `api.js`, built on `lifeFor`. The improver itself is its own project, [Monash-Student-Improver](https://github.com/sih2006/Monash-Student-Improver) ([ADR-0010](docs/adr/0010-tracker-and-improver.md)) | `backend/test/api.test.js` |
 | What is stored | a new entry at the end of `MIGRATIONS` in `backend/src/db.js`, then `backend/src/store.js` | `backend/test/api.test.js` |
 | An API address | `backend/src/api.js`, and list it in `docs/02-design/backend-schema.md` | `backend/test/api.test.js` |
 | What a screen says or shows | a presenter in `web/js/viewmodels/` (`present.js`, or `lifeTree.js` and `spendingMap.js` for the two layouts) | `web/test/*.test.js` |

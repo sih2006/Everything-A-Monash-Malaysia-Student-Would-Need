@@ -30,6 +30,7 @@ const app = createApp({
   rates: createRates(),
   webDir: config.webDir,
   token: config.token,
+  improverUrl: config.improverUrl,
   demo,
   log: (entry) => console.log(JSON.stringify({ time: new Date().toISOString(), ...entry }))
 });

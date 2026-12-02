@@ -137,10 +137,10 @@ function planCard(h) {
   const go = (tab, sub, label) => `<button type="button" class="btn quiet" data-action="openHealth" data-tab="${tab}" ${sub ? `data-sub="${sub}"` : ''}>${label}</button>`;
   return `
     <section class="card plan-mini">
-      <div class="card-head"><h2>Training plan</h2>${chip({ text: `Level ${f.level}`, tone: '' })}</div>
+      <div class="card-head"><h2>Training plan</h2></div>
       <p><strong>${esc(line.title)}.</strong> ${f.start ? `${f.progress.done} of ${f.progress.of} days trained, ${f.streak} in a row.` : esc(line.text)}</p>
       ${f.start ? bar(f.progress.percent) : ''}
-      <div class="row">${go('tracker', null, 'Tracker')}${go('physical', 'plan', 'Physical plan')}${go('mental', 'plan', 'Mental')}${go('stats', null, 'Stats')}</div>
+      <div class="row">${go('tracker', null, 'Tracker')}${go('physical', 'plan', 'Physical plan')}${go('mental', 'plan', 'Mental')}<a class="btn quiet" href="${esc(h.guide.improverUrl)}" rel="noopener">Stats (improver)</a></div>
     </section>`;
 }
 

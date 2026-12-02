@@ -292,34 +292,31 @@ describe('the training plan', () => {
   before(async () => { app = await start(); });
   after(() => app.close());
 
-  test('the plan start, equipment and old bests are saved; ticks and tests change the stats', async () => {
+  test('the plan start, equipment and learned techniques are saved; ticks change the streak; the improver reads it all', async () => {
     // TODAY is Friday 20 November: with Monday the 16th as Day 1, it is Day 5, a legs day.
-    let h = (await app.call('PUT', '/api/fitness/settings', { start: '2026-11-16', gear: ['Jump rope', 'Rocket'], pastBest: { pushups: 40, rope: '' } })).body;
-    assert.deepEqual(h.fitnessSetup, { start: '2026-11-16', gear: ['Jump rope'], pastBest: { pushups: 40 }, learned: [] });
-    assert.deepEqual([h.fitness.plan.dayNumber, h.fitness.plan.session, h.guide.techniques.length > 20], [5, 'legs', true]);
+    let h = (await app.call('PUT', '/api/fitness/settings', { start: '2026-11-16', gear: ['Jump rope', 'Rocket'] })).body;
+    assert.deepEqual(h.fitnessSetup, { start: '2026-11-16', gear: ['Jump rope'], pastBest: {}, learned: [] });
+    assert.deepEqual([h.fitness.plan.dayNumber, h.fitness.plan.session, h.guide.techniques.length > 20, h.guide.improverUrl], [5, 'legs', true, 'http://127.0.0.1:8090']);
     await app.call('PUT', '/api/fitness/checks/2026-11-19', { item: 'main', count: 1 });
     h = (await app.call('PUT', `/api/fitness/checks/${TODAY}`, { item: 'pushups', count: 2 })).body;
     assert.deepEqual([h.fitness.streak, h.fitness.checklist.find((c) => c.id === 'pushups').count], [1, 2]);
     h = (await app.call('PUT', `/api/fitness/checks/${TODAY}`, { item: 'pushups', count: 0 })).body;   // 0 clears it
     assert.equal(h.fitness.checklist.find((c) => c.id === 'pushups').count, 0);
-    h = (await app.call('POST', '/api/fitness/tests', { test: 'pushups', value: 21, date: '2026-11-18' })).body;
-    const str = h.fitness.stats.find((s) => s.id === 'STR');
-    assert.deepEqual([str.parts[0].rating, str.tests[0].pastRating, h.fitness.check.last], [26, 40, '2026-11-16']);   // 21 reps is 26, 40 reps is 40; Day 1 is the check
-    // A mind test is saved like any other; a technique marked learned counts towards Skills. Unknown ids are dropped.
-    h = (await app.call('POST', '/api/fitness/tests', { test: 'vocab', value: 60, date: '2026-11-17' })).body;
-    assert.equal(h.fitness.stats.find((s) => s.id === 'KNW').parts[0].rating, 54);   // 60% right: 56% is 50, 65% is 60
+    // Unknown technique ids are dropped.
     h = (await app.call('PUT', '/api/fitness/settings', { learned: ['plank', 'flying'] })).body;
     assert.deepEqual(h.fitnessSetup.learned, ['plank']);
-    assert.equal((await app.call('POST', '/api/fitness/tests', { test: 'sitreach', value: -8, date: TODAY })).status, 200);   // short of the toes is fine
-    h = (await app.call('DELETE', `/api/fitness/tests/${h.fitness.tests.find((t) => t.test === 'vocab').id}`)).body;
-    assert.deepEqual(h.guide.scale.rows[0].values, [0, 5, 20, 55, 125, 300, 1000]);   // push-ups at 1, 10, 25, 50, 75, 90 and 99
-    for (const t of h.fitness.tests) h = (await app.call('DELETE', `/api/fitness/tests/${t.id}`)).body;
-    assert.equal(h.fitness.tests.length, 0);
+    // The improver's one way in: read-only daily life, with the ticks, what is learned and owned, and the cues.
+    const life = (await app.call('GET', '/api/improver/life')).body;
+    assert.deepEqual([life.date, life.start, life.learned, life.gear, life.plan], [TODAY, '2026-11-16', ['plank'], ['Jump rope'], { streak: 1, done: 1, of: 28 }]);
+    assert.deepEqual(life.checks.map((c) => [c.day, c.item]), [['2026-11-19', 'main']]);
+    assert.ok(life.techniques.find((t) => t.id === 'plank').cues.length > 0);
+    assert.deepEqual(Object.keys(life.life).sort(), ['food', 'health', 'spending', 'wam', 'workouts']);
+    assert.deepEqual(life.legacy, { tests: [], pastBest: {} });
+    assert.equal((await app.call('GET', '/api/improver/life?date=2026-11-21')).status, 400);   // the future
     // Wrong input is refused with a reason.
     assert.equal((await app.call('PUT', `/api/fitness/checks/${TODAY}`, { item: 'naps', count: 1 })).status, 400);
     assert.equal((await app.call('PUT', `/api/fitness/checks/${TODAY}`, { item: 'main', count: 2 })).status, 400);
     assert.equal((await app.call('PUT', '/api/fitness/checks/2026-11-21', { item: 'main', count: 1 })).status, 400);   // the future
-    assert.equal((await app.call('POST', '/api/fitness/tests', { test: 'pushups', value: -3 })).status, 400);
     assert.equal((await app.call('PUT', '/api/fitness/settings', { start: 'next week' })).status, 400);
   });
 });

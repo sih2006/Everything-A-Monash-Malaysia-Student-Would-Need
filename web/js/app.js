@@ -15,8 +15,6 @@ import { presentGrades, presentMap } from './viewmodels/present.js';
 import { createMapCamera, mapView, placeStops, stopDetail } from './views/mapView.js';
 import { budgetView, foodView, gradesView, homeView } from './views/screens.js';
 import { healthView } from './views/healthView.js';
-import { runTest } from './improver/runner.js';
-import { mountFigure } from './improver/figure.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -82,7 +80,6 @@ function draw(state, info = {}) {
   view.innerHTML = demo + shownIn + shown +
     (state.overview.empty ? '' : `<p class="foot">${state.overview.demo ? 'Example data, kept in memory only.' : 'Kept on this computer only.'}</p>`);
   for (const key of open) view.querySelector(`details[data-key="${CSS.escape(key)}"]`)?.setAttribute('open', '');
-  mountFigure(view);
 
   if (state.tab === 'map' && state.mapKind === 'life') {
     if (state.life) {
@@ -209,19 +206,6 @@ const COMMANDS = {
   // From the Map: open Health on a tab.
   openHealth: (f, d) => { vm.setHealthTab(d.tab, d.sub); location.hash = '#health'; },
   // Opens a technique's guide and scrolls to it.
-  // Body or mind on Stats: the figure zooms into the head without a redraw.
-  setStatScene: (f, d) => {
-    vm.setStatScene(d.scene);
-    const box = $('.status-window', view);
-    box?.classList.toggle('mind', d.scene === 'mind');
-    box?.querySelectorAll('[data-scene]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.scene === d.scene)));
-  },
-  // A mind test runs in a dialog; its score is saved like any other test.
-  startTest: (f, d) => {
-    const guide = vm.state.overview.health?.guide;
-    const test = guide?.tests.find((t) => t.id === d.test);
-    if (test) runTest(test, guide, (value) => vm.logTest({ test: test.id, value: String(value), date: '' }));
-  },
   toggleLearned: (f, d) => vm.toggleLearned(d.id),
   showTechnique: (f, d) => {
     if (!vm.showTechnique(d.id)) return;
@@ -230,7 +214,6 @@ const COMMANDS = {
     card?.scrollIntoView({ block: 'start' });
   },
   tickCheck: (f, d) => vm.tickCheck(d.item, Number(d.count)),
-  deleteTest: (f, d) => vm.deleteTest(Number(d.id)),
   setPlaceFilter: (f, d) => vm.setPlaceFilter(d.key, d.value),
   clearHome: () => vm.clearHome(),
   selectPlace: (f, d) => vm.selectPlace(d.name),

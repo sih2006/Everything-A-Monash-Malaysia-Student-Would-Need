@@ -18,7 +18,7 @@ The app exists and runs on a laptop: a C++ core (`core/`), a Node backend (`back
 - No AI stamps: no "written by" lines in documents, no AI co-author line in commits, no "generated with" line in pull requests. The project says once, in the engineering principles, that it is built with an AI coding assistant.
 - The repository is public. The user's real data lives only in `backend/data/app.db`; tests, examples and documents use made-up numbers.
 - Write simple English, about B2 level, in documents, comments, commit messages and on screen.
-- Never create images, not even placeholders. Mascot art comes from the user's artist friend. One exception, agreed by the user on 2 December 2026: plain diagrams and simple shapes drawn in code as part of the interface (such as the 3D stats figure in `web/js/improver/figure.js`). Never mascots or other art.
+- Never create images, not even placeholders. Mascot art comes from the user's artist friend. One exception, agreed by the user on 2 December 2026: plain diagrams and simple shapes drawn in code as part of the interface (such as the 3D stats figure, now in the improver project). Never mascots or other art.
 - Every grade rule lives in the C++ core only. GPA and CGPA are different scales and are never mixed.
 - No packages and no build step in `backend/` or `web/` without an ADR.
 - The user owns every decision. Interview one question at a time, draft from the answers, then let the user review and edit. Never present a decision the user did not make as theirs.

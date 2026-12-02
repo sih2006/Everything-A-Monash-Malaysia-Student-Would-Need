@@ -8,7 +8,6 @@
 // (The grade rules are not here. They live in the C++ core.)
 
 import { CHECKS, PLAN_DAYS, PLAN_WEEKS, PUSHUP_LADDER, SESSIONS, SPLIT } from './training.js';
-import { isCheckDay, statSheet } from './improver/stats.js';
 
 export const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -628,10 +627,9 @@ export function checklistFor(day, start, ticks = {}) {
   });
 }
 
-// Everything the Health screen shows about the plan: the day, the check list, the streak, the stats and the level.
-// `checks` are {day, item, count} rows (at least the last 30 days up to `day`); `tests` are {id, date, test, value};
-// `pastBest` is the user's old best for some tests ({pushups: 40}), shown next to the stats.
-export function fitnessStatus({ day, start = null, checks = [], tests = [], pastBest = {}, life = {}, learned = 0 }) {
+// Everything the Health screen shows about the plan: the day, the check list, the streak and the week.
+// `checks` are {day, item, count} rows (at least the last 30 days up to `day`). The stats are in the improver.
+export function fitnessStatus({ day, start = null, checks = [] }) {
   const byDay = new Map();
   for (const c of checks) {
     if (c.day > day) continue;
@@ -650,15 +648,12 @@ export function fitnessStatus({ day, start = null, checks = [], tests = [], past
   const yesterday = addDays(day, -1);
   const missedYesterday = !mainDone(yesterday) && !mainDone(day) && (!start || yesterday >= start) && byDay.size > 0;
 
-  // The stats come from the improver: tests, plus daily life read from the tracker.
-  const sheet = statSheet({ day, start, ticksOn, hasTicks: byDay.size > 0, tests, pastBest, life, learned });
-  const sorted = tests.filter((t) => t.date <= day).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
 
   // The week of `day`, Monday to Sunday: was the main session done?
   const monday = addDays(day, -weekdayOf(day));
   const week = WEEKDAYS.map((name, i) => {
     const d = addDays(monday, i);
-    return { name, date: d, session: SPLIT[i], done: mainDone(d), today: d === day, future: d > day, check: isCheckDay(start, d) };
+    return { name, date: d, session: SPLIT[i], done: mainDone(d), today: d === day, future: d > day };
   });
 
   // How far through the four weeks: days with the main session done since the start.
@@ -667,9 +662,7 @@ export function fitnessStatus({ day, start = null, checks = [], tests = [], past
   return {
     day, start, plan, checklist, streak, missedYesterday, week,
     progress: { done: planDone, of: PLAN_DAYS, percent: start ? Math.round(planDone / PLAN_DAYS * 100) : 0 },
-    required: { done: checklist.filter((c) => !c.optional && c.done).length, of: checklist.filter((c) => !c.optional).length },
-    ...sheet,
-    tests: [...sorted].reverse()
+    required: { done: checklist.filter((c) => !c.optional && c.done).length, of: checklist.filter((c) => !c.optional).length }
   };
 }
 

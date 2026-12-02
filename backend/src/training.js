@@ -146,7 +146,7 @@ export const CHECKS = [
   { id: 'urge', area: 'mental', name: 'Said no to an urge', technique: 'urge-surfing' }
 ];
 
-// The tests and the stats live in improver/statsData.js.
+// The tests and the stats are in the improver, a separate app (Monash-Student-Improver).
 
 // ---------- technique guides ----------
 

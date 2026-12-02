@@ -112,8 +112,6 @@ export function createApi({ fetchImpl = (...args) => fetch(...args), getToken = 
     saveHealthDay: (day, values) => put(`/api/health/days/${part(day)}`, values),
     addWorkout: (workout) => post('/api/workouts', workout),
     tickCheck: (day, item, count) => put(`/api/fitness/checks/${day}`, { item, count }),
-    addFitnessTest: (test) => post('/api/fitness/tests', test),
-    deleteFitnessTest: (id) => remove(`/api/fitness/tests/${id}`),
     saveFitness: (settings) => put('/api/fitness/settings', settings),
     deleteWorkout: (id) => remove(`/api/workouts/${id}`),
     addExercise: (workoutId, x) => post(`/api/workouts/${workoutId}/exercises`, x),

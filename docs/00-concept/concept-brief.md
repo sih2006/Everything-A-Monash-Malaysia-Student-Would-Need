@@ -44,7 +44,7 @@ Two things tie the areas together:
 
 On 2 December 2026 the owner said the app should become bigger and better, and asked whether to split it into two projects: a **tracker** (everything above) and an **improver**. The improver gives the owner stats from 1 to 99 for the body and the mind, with a test for each and a stat check every 14 days. Every stat also reads the tracker: grades, food, training, study, sleep and spending. It shows how the owner is doing and what to aim for; it still never sets the owner's goals.
 
-Whether it stays one project or becomes two is open: see [ADR-0010](../adr/0010-tracker-and-improver.md).
+The owner decided the same day: they are two projects. The improver is [Monash-Student-Improver](https://github.com/sih2006/Monash-Student-Improver). It reads the tracker through one read-only address and never changes it. See [ADR-0010](../adr/0010-tracker-and-improver.md).
 
 ## Why build it
 

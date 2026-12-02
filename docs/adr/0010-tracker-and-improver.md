@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed. Written on 2 December 2026 after the owner asked whether the app should split into two projects: a tracker and an improver. **The owner has not decided.** The code is already built so that either choice works.
+Accepted by the owner on 2 December 2026: **two projects, now** (option 4, done straight away instead of later). First written the same day as Proposed, recommending option 2. The owner chose to split because they learn from their own code, and two smaller projects are easier to understand fully and to show.
 
 ## Date
 
@@ -21,13 +21,13 @@ The owner wants every stat to depend on the whole app, not on one thing: grades,
 3. **Two projects now: two websites, two repositories.** Two clear things to show. But the improver would need its own backend, a way to sign in to the tracker, and a way to copy the data across before anything works. That is weeks of setup with nothing new for the owner, while 0.4.1 is not shipped yet.
 4. **Two projects later.** Build option 2 now. When the improver is stable, move `improver/` into its own repository, and have it read the tracker through a small read-only API (`GET /api/life`), with an access token like the one the app already has.
 
-## Decision (proposed)
+## Decision
 
-Option 2 now, keeping option 4 open. The boundary is real in the code today, so splitting later is a move of two folders and one new route, not a rewrite.
+Option 4, now. The improver moved to its own repository, [Monash-Student-Improver](https://github.com/sih2006/Monash-Student-Improver), with its own server (port 8090) and its own database for test results. The tracker added one read-only address, `GET /api/improver/life`: the plan's start day and ticks, learned techniques, equipment, technique cues, the streak, and `lifeFor`. The tests and old records the tracker kept before the split are in that answer as `legacy`, and the improver copies them once. The tracker's Health screen lost its Stats tab and links to the improver instead. The improver's own record of this is its ADR-0001.
 
 ## Consequences
 
-- The improver's data (`fitness_tests`, `plan_checks` and the `fitness` setting) sits in the same database for now. If it moves out, those tables move with it.
+- The test results now live in the improver's database. The tracker keeps its old `fitness_tests` rows and old records only so backups stay complete and the improver can copy them once; nothing new is written there. `plan_checks` and the `fitness` setting stay in the tracker: the plan is the tracker's.
 - `lifeFor` is the only place the improver learns about grades, food, health and money. A new source for a stat is added there and nowhere else.
-- One test command, one CI run and one deployment, while the project is still changing quickly.
+- Two test commands, two CI runs and two servers to start. The shared look is a copy in each project.
 - For LinkedIn, the honest story is "a tracker, and an improver built on top of it through a read-only boundary". If the owner chooses option 4 later, it becomes two repositories with the same story.

@@ -17,9 +17,6 @@ import { PRESET_MEALS } from './meals.js';
 import { AREAS, CHECKED, EDGE, PLACES } from './places.js';
 import { EQUIPMENT, INGREDIENTS, RECIPES } from './recipes.js';
 import * as TRAINING from './training.js';
-import * as IMPROVER from './improver/statsData.js';
-import * as CONTENT from './improver/testContent.js';
-import { resultAt, roundResult } from './improver/stats.js';
 import { loadDemo } from './seed.js';
 
 // The app's version is kept in one place, backend/package.json.
@@ -31,7 +28,7 @@ const SMALL = 64 * 1024;            // size limit for normal requests
 const PICTURE = 8 * 1024 * 1024;    // size limit for a screenshot, or a file of exported data
 const EXPORT_FORMAT = 'student-companion-export';
 
-export function createApp({ db, store, engine, gemini, rates = null, webDir, today = () => todayIn(), token = '', log = () => {}, now = () => Date.now(), demo = false }) {
+export function createApp({ db, store, engine, gemini, rates = null, webDir, today = () => todayIn(), token = '', log = () => {}, now = () => Date.now(), demo = false, improverUrl = 'http://127.0.0.1:8090' }) {
   const router = createRouter();
   const route = (method, pattern, handler, limit = SMALL) => router.add(method, pattern, { handler, limit });
 
@@ -631,21 +628,18 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       bests: store.listExerciseBests(date)
     });
   }
-  // The training plan: the day's check list, the streak, the stats, and the plan and technique guides.
+  // The training plan: the day's check list, the streak, and the plan and technique guides.
+  // The stats, tests and games are in the improver, a separate app that reads GET /api/improver/life below.
   const FITNESS_DEFAULT = { start: null, gear: [], pastBest: {}, learned: [] };
   const fitnessSetup = () => ({ ...FITNESS_DEFAULT, ...store.getSetting('fitness', {}) });
-  const SCALE = [1, 10, 25, 50, 75, 90, 99];
   const GUIDE = {
     gear: TRAINING.GEAR, sessions: TRAINING.SESSIONS, abs: TRAINING.ABS, flexibility: TRAINING.FLEXIBILITY, split: TRAINING.SPLIT,
     dayShape: TRAINING.DAY_SHAPE, ladder: TRAINING.PUSHUP_LADDER, weekFocus: TRAINING.WEEK_FOCUS, progressions: TRAINING.PROGRESSIONS,
     recoveryStart: TRAINING.RECOVERY_START, rules: TRAINING.RULES, expect: TRAINING.EXPECT, mentalFocus: TRAINING.MENTAL_FOCUS,
-    checks: TRAINING.CHECKS, tests: IMPROVER.TESTS, stats: IMPROVER.STATS, titles: IMPROVER.TITLES, signals: IMPROVER.SIGNALS, content: CONTENT,
-    techniques: TRAINING.TECHNIQUES, groups: TRAINING.TECHNIQUE_GROUPS, planDays: TRAINING.PLAN_DAYS, checkEvery: IMPROVER.CHECK_EVERY, ratingMax: IMPROVER.RATING_MAX,
-    // What a few ratings stand for on each test, for the table on Stats.
-    scale: { ratings: SCALE, rows: IMPROVER.TESTS.filter((t) => t.can).map((t) => ({ name: t.name, unit: t.unit, gym: Boolean(t.needs), values: SCALE.map((r) => roundResult(t, resultAt(t, r))) })) }
+    checks: TRAINING.CHECKS, techniques: TRAINING.TECHNIQUES, groups: TRAINING.TECHNIQUE_GROUPS, planDays: TRAINING.PLAN_DAYS, improverUrl
   };
   // What the tracker knows about daily life, for the improver's stats: food against its targets, sleep, water,
-  // steps, workouts, could-cut spending and the WAM. The improver only reads it.
+  // steps, workouts, could-cut spending and the WAM. The improver reads it through GET /api/improver/life and never writes.
   function lifeFor(date) {
     const from = addDays(date, -400);
     const food = new Map();
@@ -676,8 +670,7 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
     const setup = fitnessSetup();
     return {
       ...healthNumbers(date),
-      fitness: fitnessStatus({ day: date, start: setup.start, checks: store.listPlanChecks(addDays(date, -400), date), tests: store.listFitnessTests(), pastBest: setup.pastBest,
-        life: lifeFor(date), learned: setup.learned.length }),
+      fitness: fitnessStatus({ day: date, start: setup.start, checks: store.listPlanChecks(addDays(date, -400), date) }),
       fitnessSetup: setup,
       guide: GUIDE
     };
@@ -687,11 +680,12 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
     if (!Array.isArray(value)) throw new HttpError(400, 'invalid', 'The equipment must be a list.', 'gear');
     return TRAINING.GEAR.filter((g) => value.includes(g));
   };
+  // Old records from before the improver moved out. Kept in backups and handed to the improver once; not edited here.
   const pastBests = (value) => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new HttpError(400, 'invalid', 'Old bests must be a list of tests.', 'pastBest');
     const out = {};
-    for (const test of IMPROVER.TESTS.filter((t) => t.kind === 'number')) {
-      if (value[test.id] !== undefined && value[test.id] !== null && value[test.id] !== '') out[test.id] = check.number(value[test.id], test.id, { min: 0, max: 100000 });
+    for (const [id, v] of Object.entries(value)) {
+      if (/^[a-z0-9]{1,20}$/.test(id) && v !== undefined && v !== null && v !== '') out[id] = check.number(v, id, { min: 0, max: 100000 });
     }
     return out;
   };
@@ -788,20 +782,7 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
     return healthFor(day);
   });
 
-  route('POST', '/api/fitness/tests', ({ body }) => {
-    const test = IMPROVER.TESTS.find((x) => x.id === body.test);
-    if (!test) throw new HttpError(400, 'invalid', 'Pick one of the tests.', 'test');
-    const date = dayOf(body.date);
-    store.insertFitnessTest({ date, test: test.id, value: check.number(body.value, 'value', { min: test.min ?? 0, max: 100000 }) });
-    return healthFor(today());
-  });
-
-  route('DELETE', '/api/fitness/tests/:id', ({ params }) => {
-    if (!store.deleteFitnessTest(check.id(params.id))) throw new HttpError(404, 'not_found', 'That test does not exist.');
-    return healthFor(today());
-  });
-
-  // The plan's start day, the equipment you have, and your old bests. Each is optional; the rest are kept.
+  // The plan's start day, the equipment you have, and the techniques you have learned. Each is optional; the rest are kept.
   route('PUT', '/api/fitness/settings', ({ body }) => {
     const setup = fitnessSetup();
     if (body.start !== undefined) {
@@ -809,13 +790,31 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       setup.start = body.start;
     }
     if (body.gear !== undefined) setup.gear = knownGear(body.gear);
-    if (body.pastBest !== undefined) setup.pastBest = pastBests(body.pastBest);
     if (body.learned !== undefined) {
       if (!Array.isArray(body.learned)) throw new HttpError(400, 'invalid', 'Learned techniques must be a list.', 'learned');
       setup.learned = TRAINING.TECHNIQUES.map((t) => t.id).filter((id) => body.learned.includes(id));
     }
     store.setSetting('fitness', setup);
     return healthFor(today());
+  });
+
+  // ----- for the improver -----
+
+  // Daily life for the improver, read-only: the plan's start day and ticks, what you have learned and own,
+  // the technique cues (for its Skills quiz), the streak, and lifeFor. `legacy` holds the tests and old records
+  // kept here before the improver moved out; the improver copies them once.
+  route('GET', '/api/improver/life', ({ query }) => {
+    const date = dayOf(query.get('date') || today());
+    const setup = fitnessSetup();
+    const checks = store.listPlanChecks(addDays(date, -400), date);
+    const f = fitnessStatus({ day: date, start: setup.start, checks });
+    return {
+      date, start: setup.start, checks, learned: setup.learned, gear: setup.gear,
+      techniques: TRAINING.TECHNIQUES.map((t) => ({ id: t.id, name: t.name, area: t.area, group: t.group, cues: t.cues })),
+      plan: { streak: f.streak, done: f.progress.done, of: f.progress.of },
+      life: lifeFor(date),
+      legacy: { tests: store.listFitnessTests(), pastBest: setup.pastBest ?? {} }
+    };
   });
 
   // ================= everything at once =================
@@ -1103,7 +1102,7 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       return { day: day(c.day, 'day'), item: item.id, count: check.number(c.count, 'count', { min: 1, max: item.sets ? 10 : 1, whole: true }) };
     });
     const fitnessTests = list('fitnessTests', 20000).map((x) => {
-      if (!IMPROVER.TESTS.some((test) => test.id === x.test)) throw new HttpError(400, 'invalid', 'A fitness test in the file is damaged.');
+      if (typeof x.test !== 'string' || !/^[a-z0-9]{1,20}$/.test(x.test)) throw new HttpError(400, 'invalid', 'A fitness test in the file is damaged.');
       return { date: day(x.date, 'date'), test: x.test, value: check.number(x.value, 'value', { min: -100, max: 100000 }) };
     });
 

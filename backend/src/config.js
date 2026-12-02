@@ -30,5 +30,7 @@ export const config = {
   geminiKey: env.GEMINI_API_KEY ?? '',
   geminiModel: env.GEMINI_MODEL ?? 'gemini-2.5-flash',
   // When set, every API call must send this token. Needed as soon as the app is reachable from other devices.
-  token: env.APP_TOKEN ?? ''
+  token: env.APP_TOKEN ?? '',
+  // Where the improver runs (a separate app). The Health screen links to it.
+  improverUrl: env.IMPROVER_URL ?? 'http://127.0.0.1:8090'
 };

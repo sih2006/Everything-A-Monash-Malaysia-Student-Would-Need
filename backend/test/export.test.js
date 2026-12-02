@@ -164,7 +164,6 @@ describe('a damaged or edited file', () => {
     await fresh.call('PUT', '/api/health/days/2026-11-19', { weightKg: 90 });
     await fresh.call('PUT', '/api/fitness/settings', { start: '2026-11-16', gear: ['Stairs'], pastBest: { swings: 300 } });
     await fresh.call('PUT', '/api/fitness/checks/2026-11-19', { item: 'pushups', count: 3 });
-    await fresh.call('POST', '/api/fitness/tests', { test: 'plank', value: 75, date: '2026-11-19' });
     const health = (await fresh.call('GET', '/api/health')).body;
     await fresh.call('PUT', '/api/health/settings', { stepTarget: health.stepTarget, sleepTargetMinutes: health.sleepTargetMinutes, workoutTarget: health.workoutTarget, heightCm: 180, weightGoalKg: 80 });
     assert.equal((await fresh.call('POST', '/api/food/goal-targets', { age: 20, sex: 'male', activity: 'light', weeks: 10 })).status, 200);
@@ -174,7 +173,7 @@ describe('a damaged or edited file', () => {
     const back = (await fresh.call('GET', '/api/export')).body.settings;
     assert.deepEqual(file.settings['budget.leaveOut'], [category]);
     const again = (await fresh.call('GET', '/api/export')).body;
-    assert.deepEqual([again.planChecks, again.fitnessTests], [[{ day: '2026-11-19', item: 'pushups', count: 3 }], [{ date: '2026-11-19', test: 'plank', value: 75 }]]);
+    assert.deepEqual([again.planChecks, again.fitnessTests], [[{ day: '2026-11-19', item: 'pushups', count: 3 }], []]);
     for (const key of ['fitness', 'budget.advice', 'budget.regulars', 'budget.leaveOut', 'budget.hidden', 'food.advice', 'food.home', 'food.placeEdits', 'food.kitchen', 'food.preferences', 'food.profile', 'currency.manual']) assert.deepEqual(back[key], file.settings[key], key);
     await fresh.close();
   });

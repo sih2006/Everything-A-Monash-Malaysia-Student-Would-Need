@@ -66,7 +66,6 @@ export function createAppViewModel({ api, storage, onChange = () => {} }) {
     foodTab: isFoodTab(storage.get('foodTab')) ? storage.get('foodTab') : 'today',   // the Food tab that is open
     healthTab: isHealthTab(storage.get('healthTab')) ? storage.get('healthTab') : 'tracker',   // the Health tab that is open
     // The small tabs inside Physical and Mental.
-    statScene: storage.get('statScene') === 'mind' ? 'mind' : 'body',   // Stats shows the body or the mind
     healthSub: {
       physical: isSubTab('physical', storage.get('healthSub.physical')) ? storage.get('healthSub.physical') : 'plan',
       mental: isSubTab('mental', storage.get('healthSub.mental')) ? storage.get('healthSub.mental') : 'plan'
@@ -603,33 +602,15 @@ export function createAppViewModel({ api, storage, onChange = () => {} }) {
       this.setHealthTab(technique.area, 'techniques');
       return true;
     },
-    // Body or mind on Stats. The view switches it with an animation, so this does not redraw.
-    setStatScene(scene) {
-      state.statScene = scene === 'mind' ? 'mind' : 'body';
-      storage.set('statScene', state.statScene);
-    },
-    // A technique guide marked as learned, or not. It counts towards Skills.
+    // A technique guide marked as learned, or not. The improver counts it towards Skills.
     toggleLearned: (id) => act('health', () => {
       const learned = state.overview.health?.fitnessSetup?.learned ?? [];
       return api.saveFitness({ learned: learned.includes(id) ? learned.filter((x) => x !== id) : [...learned, id] });
     }),
     // A tick on the day shown. Push-up sets are a count; 0 clears.
     tickCheck: (item, count) => act('health', () => api.tickCheck(shown('health').date, item, count)),
-    logTest: (f) => act('health', () => {
-      if (!f.test) throw new ApiError(400, 'invalid', 'Pick a test.');
-      return api.addFitnessTest({ test: f.test, value: number(f.value, 'The result'), date: f.date || shown('health').date });
-    }, 'Test saved. Your stats are updated.'),
-    deleteTest: (id) => act('health', () => api.deleteFitnessTest(id), 'Test removed.'),
-    // The start day, and the old bests in boxes named "past:pushups".
-    saveFitnessPlan: (f) => act('health', () => {
-      const pastBest = {};
-      for (const key of Object.keys(f).filter((k) => k.startsWith('past:'))) {
-        const value = number(f[key], 'An old best', { required: false });
-        if (value !== null) pastBest[key.slice('past:'.length)] = value;
-      }
-      // Each form sends only what it has: the start day form, or the old records form.
-      return api.saveFitness({ ...('start' in f ? { start: f.start || null } : {}), ...(Object.keys(f).some((k) => k.startsWith('past:')) ? { pastBest } : {}) });
-    }, 'Plan saved.'),
+    // The plan's start day.
+    saveFitnessPlan: (f) => act('health', () => api.saveFitness({ start: f.start || null }), 'Plan saved.'),
     // The equipment form has one tick box per item, named "gear:Jump rope".
     saveGear: (f) => act('health', () => api.saveFitness({ gear: Object.keys(f).filter((k) => k.startsWith('gear:')).map((k) => k.slice('gear:'.length)) }), 'Equipment saved.')
   };
