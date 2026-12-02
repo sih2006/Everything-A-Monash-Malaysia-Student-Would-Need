@@ -1,32 +1,51 @@
 // The status window's figure: a see-through 3D body with the body stats on it. Switching to Mind moves the camera
 // up and round to the right side of the head, where a brain sits under a glass dome with the mind stats around it.
-// Drawn in code with plain WebGL (no packages): the body is a few rounded shapes blended into one, and the
-// shader colours it like the background, with only a soft gradient at its edges. No art and no face.
+// Drawn in code with plain WebGL (no packages): the body is a few rounded shapes blended into one, with a simple
+// face, and the shader colours it like the background, with only a soft gradient at its edges and lines cut in.
+// Each stat sits at the side, joined to its place on the body by a line and a dot.
 import { esc } from '../format.js';
 
 // Where each stat sits on the model, in metres (x right, y up, z towards the viewer).
 const ANCHORS = {
   STR: [0.22, 1.22, 0.04], STA: [-0.07, 1.31, 0.1], AGI: [-0.28, 0.9, 0.04], VIT: [0.1, 0.68, 0.07],
   COR: [0, 1.07, 0.09], FLX: [-0.1, 0.3, 0.05],
-  // The mind stats are seen from the right side of the head, so they spread front to back (z) and up and down.
-  SKL: [0.02, 1.79, 0], DIS: [0.02, 1.75, 0.09], WIL: [0.02, 1.75, -0.09], FOC: [0.09, 1.68, 0],
-  KNW: [0.02, 1.66, 0.12], CRE: [0.02, 1.66, -0.12], ANA: [0.07, 1.58, 0.07], WEL: [0.07, 1.58, -0.07]
+  // The mind stats sit on the brain, seen from its right side: planning at the front, the senses at the back.
+  DIS: [0.05, 1.7, 0.045], WIL: [0.06, 1.672, 0.058], FOC: [0.066, 1.668, 0.012], SKL: [0.05, 1.712, -0.005],
+  KNW: [0.063, 1.645, -0.025], CRE: [0.05, 1.695, -0.045], ANA: [0.05, 1.66, -0.062], WEL: [0.035, 1.627, -0.05]
 };
 
 const pin = (s) => `<span class="fig-pin ${s.measured ? '' : 'unrated'}" data-id="${esc(s.id)}" data-area="${esc(s.area)}" title="${esc(s.name)}">
   <b>${esc(s.id)}</b><span>${s.rating ?? '?'}</span></span>`;
+const lead = (s) => `<g data-id="${esc(s.id)}"><polyline/><circle class="ring" r="8"/><circle r="3.5"/></g>`;
 
 export function figureView(stats) {
   return `<div class="fig" role="img" aria-label="A 3D figure with the body stats on the body and the mind stats around the brain. The same stats are listed below.">
-    <canvas class="fig-canvas" aria-hidden="true"></canvas>${stats.map(pin).join('')}
+    <canvas class="fig-canvas" aria-hidden="true"></canvas>
+    <svg class="fig-lines" aria-hidden="true" focusable="false">${stats.map(lead).join('')}</svg>${stats.map(pin).join('')}
   </div>`;
+}
+
+// The labels go in a column on each side, as close to their dot's height as they can without overlapping.
+// Returns the label's side and height for each stat, in pixels.
+export function placeLabels(points, width, height, gap = 48) {
+  const out = {};
+  for (const side of ['L', 'R']) {
+    const list = points.filter((p) => (p.x < width / 2) === (side === 'L')).sort((a, b) => a.y - b.y);
+    let y = -Infinity;
+    for (const p of list) { y = Math.max(p.y, y + gap, gap / 2); out[p.id] = { side, y }; }
+    let limit = height - gap / 2;   // push back up from the bottom if the column ran off the end
+    for (const p of [...list].reverse()) { out[p.id].y = Math.min(out[p.id].y, limit); limit = out[p.id].y - gap; }
+  }
+  return out;
 }
 
 // ---------- The camera ----------
 
 const FOV = 30 * Math.PI / 180, FOCAL = 1 / Math.tan(FOV / 2);
 const BODY_VIEW = { y: 0.9, dist: 3.75, pitch: 0.05 };
-const MIND_VIEW = { y: 1.66, dist: 0.86, pitch: 0.06, yaw: Math.PI / 2 };
+const MIND_VIEW = { y: 1.645, dist: 0.65, pitch: 0.06, yaw: Math.PI / 2 };
+// The body is drawn at a third of the head's zoom, so the canvas grows taller than the screen in the body view.
+const BODY_SCALE = 1 / 3;
 const MOVE_MS = 1800;
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -37,7 +56,7 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 export function cameraAt(t, seconds, still = false, aspect = 1) {
   const up = 1 - (1 - t) ** 2;
   const y = mix(BODY_VIEW.y, MIND_VIEW.y, up);
-  const far = Math.max(BODY_VIEW.dist, 1.6 / aspect), near = Math.max(MIND_VIEW.dist, 0.78 / aspect);
+  const far = Math.max(BODY_VIEW.dist, 1.49 / aspect), near = Math.max(MIND_VIEW.dist, 0.45 / aspect);
   const dist = Math.exp(mix(Math.log(far), Math.log(near), t));
   const pitch = mix(BODY_VIEW.pitch, MIND_VIEW.pitch, t);
   const yaw = (still ? 0 : mix(0.3, 0.2, t) * Math.sin(seconds * 0.3)) + MIND_VIEW.yaw * t;
@@ -67,11 +86,25 @@ uniform vec2 uSize; uniform vec3 uEye, uFwd, uRight, uUp, uInk; uniform float uF
 
 float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
 float cap(vec3 p, vec3 a, vec3 b, float r) { vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - r; }
+float smax(float a, float b, float k) { return -smin(-a, -b, k); }
 float ell(vec3 p, vec3 c, vec3 r) { vec3 q = p - c; float k0 = length(q / r); float k1 = length(q / (r * r)); return k0 * (k0 - 1.0) / k1; }
 
 float body(vec3 p) {
   vec3 q = vec3(abs(p.x), p.y, p.z);
   float d = ell(p, vec3(0.0, 1.62, 0.005), vec3(0.082, 0.105, 0.095));
+  // The face: jaw, cheeks, brows, eyes set in their sockets, a nose, lips and ears.
+  d = smin(d, ell(p, vec3(0.0, 1.565, 0.03), vec3(0.062, 0.05, 0.065)), 0.03);
+  d = smin(d, ell(q, vec3(0.045, 1.6, 0.07), vec3(0.025, 0.02, 0.02)), 0.02);
+  d = smin(d, ell(q, vec3(0.03, 1.655, 0.083), vec3(0.028, 0.009, 0.014)), 0.012);
+  d = smax(d, -(length(q - vec3(0.031, 1.633, 0.094)) - 0.016), 0.008);
+  d = min(d, length(q - vec3(0.031, 1.632, 0.08)) - 0.0125);
+  d = smin(d, cap(p, vec3(0.0, 1.645, 0.093), vec3(0.0, 1.602, 0.112), 0.007), 0.008);
+  d = smin(d, ell(p, vec3(0.0, 1.597, 0.108), vec3(0.012, 0.01, 0.011)), 0.006);
+  d = smin(d, ell(q, vec3(0.01, 1.597, 0.1), vec3(0.008, 0.007, 0.008)), 0.006);
+  d = smin(d, ell(p, vec3(0.0, 1.575, 0.094), vec3(0.02, 0.006, 0.008)), 0.006);
+  d = smin(d, ell(p, vec3(0.0, 1.564, 0.092), vec3(0.018, 0.006, 0.008)), 0.006);
+  d = smax(d, -ell(p, vec3(0.0, 1.570, 0.1), vec3(0.02, 0.0015, 0.01)), 0.002);
+  d = smin(d, ell(q, vec3(0.082, 1.625, -0.005), vec3(0.012, 0.03, 0.02)), 0.01);
   d = smin(d, cap(p, vec3(0.0, 1.44, 0.0), vec3(0.0, 1.54, -0.005), 0.045), 0.03);
   d = smin(d, ell(p, vec3(0.0, 1.3, 0.0), vec3(0.165, 0.15, 0.095)), 0.06);
   d = smin(d, ell(p, vec3(0.0, 1.1, 0.0), vec3(0.13, 0.16, 0.085)), 0.07);
@@ -214,6 +247,9 @@ function start(canvas) {
   const u = Object.fromEntries(['uSize', 'uEye', 'uFwd', 'uRight', 'uUp', 'uInk', 'uFocal', 'uMind', 'uGlow', 'uTime'].map((n) => [n, gl.getUniformLocation(program, n)]));
 
   const pins = [...fig.querySelectorAll('.fig-pin')];
+  const svg = fig.querySelector('.fig-lines');
+  const leads = Object.fromEntries([...svg.querySelectorAll('g')].map((g) => [g.dataset.id, g]));
+  let figHeight = 0;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const isMind = () => box?.classList.contains('mind') ?? false;
   let t = isMind() ? 1 : 0, from = t, goal = t, began = 0, frame = 0, ink = [1, 1, 1], seen = true, raf = 0;
@@ -228,6 +264,14 @@ function start(canvas) {
     const length = still.matches ? 0 : MOVE_MS * Math.abs(goal - from);
     t = length ? mix(from, goal, ease(Math.min((now - began) / length, 1))) : goal;
     if (!seen || document.hidden) return;
+
+    // The figure's height: the screen's height for the head, and taller for the body, so the body is drawn
+    // at a third of the head's zoom. On a narrow screen the body is kept narrow enough to fit across.
+    const screenH = Math.min(Math.max(innerHeight * 0.88, 520), 1300);
+    const headNear = Math.max(MIND_VIEW.dist, 0.45 / (fig.clientWidth / screenH));
+    const bodyH = Math.min(screenH * BODY_VIEW.dist / headNear * BODY_SCALE, fig.clientWidth * 2.5);
+    const wantH = Math.round(mix(Math.max(bodyH, screenH), screenH, t));
+    if (wantH !== figHeight) { figHeight = wantH; fig.style.height = wantH + 'px'; }
 
     if (frame++ % 30 === 0) ink = (getComputedStyle(box ?? fig).color.match(/[\d.]+/g) ?? [255, 255, 255]).slice(0, 3).map((v) => v / 255);
     const area = Math.max(canvas.clientWidth * canvas.clientHeight, 1);
@@ -247,14 +291,27 @@ function start(canvas) {
     gl.uniform1f(u.uTime, still.matches ? 1.5 : seconds % 1000);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // The labels follow the model. Body labels fade early on the way up, mind labels near the end.
-    for (const el of pins) {
-      const [x, y] = project(cam, ANCHORS[el.dataset.id] ?? [0, 1, 0], aspect);
-      const show = el.dataset.area === 'mind' ? Math.min(Math.max((t - 0.75) / 0.25, 0), 1) : Math.min(Math.max(1 - t / 0.3, 0), 1);
-      el.style.left = `${(x * 100).toFixed(2)}%`;
-      el.style.top = `${(y * 100).toFixed(2)}%`;
-      el.style.opacity = show.toFixed(2);
-      el.style.visibility = show > 0 ? 'visible' : 'hidden';
+    // The labels: a dot on the model, a line out to the side, and the label in a column there.
+    // Body labels fade early on the way up, mind labels near the end.
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    svg.setAttribute('viewBox', `0 0 ${cw} ${ch}`);
+    const edge = Math.min(Math.max(cw * 0.2, 110), cw * 0.32);
+    for (const area of ['body', 'mind']) {
+      const show = area === 'mind' ? Math.min(Math.max((t - 0.75) / 0.25, 0), 1) : Math.min(Math.max(1 - t / 0.3, 0), 1);
+      const mine = pins.filter((el) => el.dataset.area === area);
+      const points = mine.map((el) => { const [x, y] = project(cam, ANCHORS[el.dataset.id] ?? [0, 1, 0], aspect); return { id: el.dataset.id, x: x * cw, y: y * ch }; });
+      const places = placeLabels(points, cw, ch);
+      for (const el of mine) {
+        const p = points.find((q) => q.id === el.dataset.id), at = places[p.id], g = leads[p.id];
+        const lx = at.side === 'L' ? edge : cw - edge, bend = at.side === 'L' ? lx + 26 : lx - 26;
+        el.dataset.side = at.side;
+        el.style.left = `${lx}px`;
+        el.style.top = `${at.y}px`;
+        el.style.opacity = g.style.opacity = show.toFixed(2);
+        el.style.visibility = g.style.visibility = show > 0 ? 'visible' : 'hidden';
+        g.querySelector('polyline').setAttribute('points', `${p.x.toFixed(1)},${p.y.toFixed(1)} ${bend},${at.y} ${lx},${at.y}`);
+        for (const c of g.querySelectorAll('circle')) { c.setAttribute('cx', p.x.toFixed(1)); c.setAttribute('cy', p.y.toFixed(1)); }
+      }
     }
   };
   const stop = () => {
