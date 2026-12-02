@@ -128,17 +128,17 @@ h1, h2, .brand, .big, .mid, .pin, .stop .about strong, .task .head strong { font
 
 /* Four buttons must fit next to the name on a phone, so they sit closer together there. */
 /* Settings: one button that opens the controls. On a phone they drop down under the top bar. */
-.settings { position: relative; }
-.settings > summary { list-style: none; }
-.settings > summary::-webkit-details-marker { display: none; }
-.settings[open] > summary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.settings-box { width: min(92vw, 22rem); max-height: 85dvh; overflow: auto; padding: var(--s5); border: 1.5px solid var(--line); border-radius: 20px;
+  background: var(--surface); color: var(--ink); box-shadow: 0 24px 80px rgb(0 0 0 / .35); }
+.settings-box::backdrop { background: rgb(0 0 0 / .45); }
+.settings-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s3); }
+.settings-head h2 { margin: 0; }
+.settings-box .tools { display: flex; flex-direction: column; gap: var(--s2); }
+.settings-box .tool { justify-content: flex-start; width: 100%; }
+.settings-box select.tool { max-width: none; }
+.settings-box #toggleThemeLabel, .settings-box #toggleNumbersLabel { position: static; width: auto; height: auto; clip-path: none; }
 .set-label { font-size: .8rem; font-weight: 700; color: var(--muted); margin-top: var(--s1); }
-.tools { display: none; }
-.settings[open] .tools { display: flex; flex-direction: column; gap: var(--s2); position: absolute; right: 0; top: calc(100% + var(--s2)); z-index: 40;
-  min-width: 15rem; padding: var(--s3); background: var(--surface); border: 1.5px solid var(--line); border-radius: 16px; box-shadow: 0 12px 40px rgb(0 0 0 / .2); }
-.settings .tool { justify-content: flex-start; }
-.settings select.tool { max-width: none; }
-.settings #toggleThemeLabel, .settings #toggleNumbersLabel { position: static; width: auto; height: auto; clip-path: none; }
+@media (prefers-reduced-motion: no-preference) { .settings-box[open] { animation: rise 220ms var(--ease); } }
 
 .tool {
   min-height: var(--tap); min-width: var(--tap);
@@ -229,9 +229,7 @@ body, .side, .nav, .card, .petal, .banner, .mapview, .here { transition: backgro
     padding: 0 var(--s4); font-size: 1rem;
   }
   .nav a:hover:not([aria-current="page"]) { background: var(--track); color: var(--ink); }
-  .settings { margin-top: auto; }
-  .settings > summary { width: 100%; }
-  .settings[open] .tools { position: static; min-width: 0; margin-top: var(--s2); padding: 0; border: 0; box-shadow: none; background: none; }
+  .settings-open { margin-top: auto; justify-content: flex-start; padding: 0 var(--s4); }
   .tool { justify-content: flex-start; padding: 0 var(--s4); }
   #toggleThemeLabel, #toggleNumbersLabel { position: static; width: auto; height: auto; clip-path: none; }
   select.tool { max-width: none; }

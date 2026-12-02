@@ -394,6 +394,16 @@ themeButton.addEventListener('click', () => {
   storage.set('theme', root.dataset.theme === 'dark' ? 'light' : 'dark');
   applyLook(root.dataset.look);
 });
+// Settings opens as a small box in the middle of the screen. Close, Esc or a click outside it closes it.
+const settingsBox = $('#settingsBox');
+$('#openSettings').addEventListener('click', () => settingsBox.showModal());
+$('#closeSettings').addEventListener('click', () => settingsBox.close());
+settingsBox.addEventListener('click', (e) => {
+  const r = settingsBox.getBoundingClientRect();
+  const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  if (e.target === settingsBox && outside) settingsBox.close();
+});
+
 // The side menu on a computer: kept open, or hidden until you point at the left edge (the default).
 const sideButton = $('#toggleSide');
 const syncSide = () => sideButton.setAttribute('aria-pressed', String(root.dataset.side === 'open'));

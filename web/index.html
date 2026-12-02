@@ -50,12 +50,22 @@
       </a>
     </nav>
 
-    <!-- Settings: the look, money, numbers, the menu and dark mode, opened from one button. -->
-    <details class="settings">
-      <summary class="tool settings-open">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
-        <span>Settings</span>
-      </summary>
+    <!-- Settings: one button that opens a small box in the middle of the screen. -->
+    <button type="button" class="tool settings-open" id="openSettings" aria-haspopup="dialog">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+      <span>Settings</span>
+    </button>
+    <div class="side-size" role="separator" aria-orientation="vertical" aria-label="Menu width" tabindex="0"></div>
+  </header>
+
+  <div class="main">
+    <div id="status" class="status" hidden></div>
+    <main id="view" tabindex="-1"><p class="note">Loading…</p></main>
+  </div>
+</div>
+
+<dialog class="settings-box" id="settingsBox" aria-labelledby="settingsTitle">
+  <div class="settings-head"><h2 id="settingsTitle">Settings</h2><button type="button" class="link" id="closeSettings">Close</button></div>
     <div class="tools">
       <label class="set-label" for="lookSelect">Theme</label>
       <select class="tool" id="lookSelect" aria-label="Choose a look">
@@ -86,16 +96,7 @@
         <span id="toggleThemeLabel">Dark mode</span>
       </button>
     </div>
-    </details>
-    <div class="side-size" role="separator" aria-orientation="vertical" aria-label="Menu width" tabindex="0"></div>
-  </header>
-
-  <div class="main">
-    <div id="status" class="status" hidden></div>
-    <main id="view" tabindex="-1"><p class="note">Loading…</p></main>
-  </div>
-</div>
-
+</dialog>
 <div id="tip" class="tip" hidden></div>
 <noscript><p style="padding:24px">This app needs JavaScript to run.</p></noscript>
 <script type="module" src="js/app.js"></script>
