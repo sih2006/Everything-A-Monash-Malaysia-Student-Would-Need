@@ -121,10 +121,10 @@
 .sw-abbr { grid-area: abbr; align-self: start; padding: 6px 0; text-align: center; font-weight: 800; letter-spacing: .08em;
   border: 2px solid currentColor; border-radius: 4px; }
 .sw-row.unmeasured .sw-abbr { border-style: dashed; }
-.sw-name { grid-area: name; font-weight: 700; }
-.sw-value { grid-area: value; font-family: var(--display); font-size: 1.7rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.sw-name { grid-area: name; font-weight: 700; font-size: 1.15rem; }
+.sw-value { grid-area: value; font-family: var(--display); font-size: 2.1rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .sw-gain { font-family: var(--body); font-size: .85rem; font-weight: 700; }
-.sw-note { grid-area: note; font-size: .85rem; }
+.sw-note { grid-area: note; font-size: .95rem; }
 .sw-foot { display: flex; flex-wrap: wrap; justify-content: space-around; gap: var(--s3); margin-top: var(--s5); padding-top: var(--s3); border-top: 1px solid currentColor; }
 .sw-foot b { margin-left: var(--s1); font-family: var(--display); font-weight: 400; font-size: 1.35rem; }
 
@@ -143,7 +143,7 @@
 .check-banner h2 { margin: 0; }
 .check-banner p { margin: var(--s1) 0 0; }
 .sw-of { font-family: var(--body); font-size: .8rem; opacity: .75; margin-left: 2px; }
-.sw-aim { grid-area: aim; font-size: .9rem; font-weight: 700; padding-left: var(--s2); border-left: 3px solid color-mix(in srgb, var(--ink) 40%, transparent); }
+.sw-aim { grid-area: aim; font-size: 1rem; font-weight: 700; padding-left: var(--s2); border-left: 3px solid color-mix(in srgb, var(--ink) 40%, transparent); }
 
 /* ---------- The figure: body, then mind ---------- */
 
@@ -153,17 +153,18 @@
 .sw-scene[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .sw-scene:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
-.fig { position: relative; width: min(100%, 300px); margin: var(--s2) auto var(--s3); aspect-ratio: 300 / 430; }
+/* The figure fills the page: the full width and nearly the full height of the screen. */
+.fig { position: relative; width: 100%; height: clamp(520px, 88dvh, 1300px); margin: var(--s2) auto var(--s3); }
 .fig-canvas { display: block; width: 100%; height: 100%; }
 .fig.fig-off { display: none; }   /* no WebGL: the list below still has every stat */
 
 /* The labels are placed by figure.js as the model turns, so they start hidden. */
-.fig-pin { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: baseline; gap: 4px;
-  padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 4px;
+.fig-pin { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: baseline; gap: 6px;
+  padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 4px;
   background: color-mix(in srgb, var(--bg) 85%, transparent); color: var(--ink);
-  font-size: .8rem; line-height: 1.3; white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; }
+  font-size: clamp(.95rem, 1.5vw, 1.25rem); line-height: 1.3; white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; }
 .fig-pin b { letter-spacing: .06em; }
-.fig-pin span { font-family: var(--display); font-size: 1rem; }
+.fig-pin span { font-family: var(--display); font-size: 1.35em; }
 .fig-pin.unrated { border-style: dashed; }
 
 /* The lists follow the figure. */

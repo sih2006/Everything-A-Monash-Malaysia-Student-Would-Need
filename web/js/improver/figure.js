@@ -26,17 +26,19 @@ export function figureView(stats) {
 
 const FOV = 30 * Math.PI / 180, FOCAL = 1 / Math.tan(FOV / 2);
 const BODY_VIEW = { y: 0.9, dist: 3.75, pitch: 0.05 };
-const MIND_VIEW = { y: 1.66, dist: 0.98, pitch: 0.06, yaw: Math.PI / 2 };
+const MIND_VIEW = { y: 1.66, dist: 0.86, pitch: 0.06, yaw: Math.PI / 2 };
 const MOVE_MS = 1800;
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 // t goes from 0 (whole body) to 1 (the head). The camera keeps turning the way it started, to the right,
 // and ends at the side of the head. The target height moves a little ahead of the zoom, so the head stays in view.
-export function cameraAt(t, seconds, still = false) {
+// On a narrow screen the camera stands further back, so the body and the labels round the head still fit.
+export function cameraAt(t, seconds, still = false, aspect = 1) {
   const up = 1 - (1 - t) ** 2;
   const y = mix(BODY_VIEW.y, MIND_VIEW.y, up);
-  const dist = Math.exp(mix(Math.log(BODY_VIEW.dist), Math.log(MIND_VIEW.dist), t));
+  const far = Math.max(BODY_VIEW.dist, 1.6 / aspect), near = Math.max(MIND_VIEW.dist, 0.78 / aspect);
+  const dist = Math.exp(mix(Math.log(far), Math.log(near), t));
   const pitch = mix(BODY_VIEW.pitch, MIND_VIEW.pitch, t);
   const yaw = (still ? 0 : mix(0.3, 0.2, t) * Math.sin(seconds * 0.3)) + MIND_VIEW.yaw * t;
   const eye = [Math.sin(yaw) * Math.cos(pitch) * dist, y + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist];
@@ -61,7 +63,7 @@ export function project(cam, p, aspect) {
 const VERTEX = 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }';
 const FRAGMENT = `
 precision highp float;
-uniform vec2 uSize; uniform vec3 uEye, uFwd, uRight, uUp, uInk; uniform float uFocal, uMind, uGlow;
+uniform vec2 uSize; uniform vec3 uEye, uFwd, uRight, uUp, uInk; uniform float uFocal, uMind, uGlow, uTime;
 
 float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
 float cap(vec3 p, vec3 a, vec3 b, float r) { vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - r; }
@@ -93,6 +95,16 @@ float brain(vec3 p) {
 }
 
 float dome(vec3 p) { return abs(length(p - vec3(0.0, 1.645, 0.0)) - 0.16) - 0.001; }
+
+// A grid of lines cut into the skin, the same in all three directions, so it wraps round every shape.
+// pix is the size of one screen pixel at that distance, so the lines stay sharp near and far.
+const float CELL = 0.028;
+float gridAt(vec3 p, vec3 n, float pix) {
+  vec3 d = (0.5 - abs(fract(p / CELL) - 0.5)) * CELL;     // distance to the nearest line on each axis
+  vec3 l = 1.0 - smoothstep(vec3(pix * 0.6), vec3(pix * 1.8), d);
+  vec3 an = abs(n); an /= an.x + an.y + an.z;
+  return max(l.y, l.z) * an.x + max(l.x, l.z) * an.y + max(l.x, l.y) * an.z;
+}
 
 vec3 normalOf(vec3 p, int which) {
   vec2 e = vec2(0.0008, -0.0008);
@@ -142,7 +154,14 @@ void main() {
     vec3 p = ro + rd * hitBody; vec3 n = normalOf(p, 0);
     float f = 1.0 - abs(dot(n, rd));
     float shade = 0.012 + 0.035 * max(dot(n, light), 0.0) + uGlow * 0.6 * f * f * f;
-    keep *= 1.0 - shade * mix(0.7, 1.0, smoothstep(0.0, 1.8, p.y));
+    // The cut lines: the groove itself, and a thin light edge on one side so it reads as pressed in.
+    float pix = hitBody * 2.0 / (uFocal * uSize.y) / max(abs(dot(n, rd)), 0.35);
+    float groove = gridAt(p, n, pix);
+    float edge = max(gridAt(p + light * CELL * 0.08, n, pix) - groove, 0.0);
+    // The pulse: a soft band that rises from the feet to the head every few seconds.
+    float wave = exp(-pow((p.y - (mod(uTime * 0.55, 2.6) - 0.3)) / 0.09, 2.0));
+    shade += (groove * 0.2 + edge * 0.1) * (0.75 + 0.25 * uGlow) * (1.0 + 2.2 * wave) + wave * 0.04;
+    keep *= 1.0 - clamp(shade, 0.0, 0.9) * mix(0.7, 1.0, smoothstep(0.0, 1.8, p.y));
 
     // The brain, inside the head.
     float tb = enter(ro, rd, vec3(0.0, 1.66, -0.01), 0.1);
@@ -192,7 +211,7 @@ function start(canvas) {
   const where = gl.getAttribLocation(program, 'a');
   gl.enableVertexAttribArray(where);
   gl.vertexAttribPointer(where, 2, gl.FLOAT, false, 0, 0);
-  const u = Object.fromEntries(['uSize', 'uEye', 'uFwd', 'uRight', 'uUp', 'uInk', 'uFocal', 'uMind', 'uGlow'].map((n) => [n, gl.getUniformLocation(program, n)]));
+  const u = Object.fromEntries(['uSize', 'uEye', 'uFwd', 'uRight', 'uUp', 'uInk', 'uFocal', 'uMind', 'uGlow', 'uTime'].map((n) => [n, gl.getUniformLocation(program, n)]));
 
   const pins = [...fig.querySelectorAll('.fig-pin')];
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -211,11 +230,12 @@ function start(canvas) {
     if (!seen || document.hidden) return;
 
     if (frame++ % 30 === 0) ink = (getComputedStyle(box ?? fig).color.match(/[\d.]+/g) ?? [255, 255, 255]).slice(0, 3).map((v) => v / 255);
-    const ratio = Math.min(devicePixelRatio || 1, 1.5);
+    const area = Math.max(canvas.clientWidth * canvas.clientHeight, 1);
+    const ratio = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(1.3e6 / area));
     const w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    const seconds = now / 1000, aspect = w / h;
-    const cam = cameraAt(t, seconds, still.matches);
+    const seconds = now / 1000, aspect = w / h || 1;
+    const cam = cameraAt(t, seconds, still.matches, aspect);
 
     gl.viewport(0, 0, w, h);
     gl.uniform2f(u.uSize, w, h);
@@ -223,7 +243,8 @@ function start(canvas) {
     gl.uniform3fv(u.uInk, ink);
     gl.uniform1f(u.uFocal, FOCAL);
     gl.uniform1f(u.uMind, Math.max(0, (t - 0.5) * 2));
-    gl.uniform1f(u.uGlow, still.matches ? 0.9 : 0.85 + 0.15 * Math.sin(seconds * 1.9));
+    gl.uniform1f(u.uGlow, still.matches ? 0.9 : 0.8 + 0.2 * Math.sin(seconds * 1.9));
+    gl.uniform1f(u.uTime, still.matches ? 1.5 : seconds % 1000);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // The labels follow the model. Body labels fade early on the way up, mind labels near the end.
