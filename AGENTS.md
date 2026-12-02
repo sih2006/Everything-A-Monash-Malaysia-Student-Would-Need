@@ -21,7 +21,7 @@ Read this file first if you are an AI assistant (any chatbot or coding agent) as
 These are not suggestions. The owner stated each one.
 
 1. **Write simple English, about B2 level.** Short sentences, common words. This covers documents, code comments, commit messages and messages on screen.
-2. **Never create images.** No generated or drawn pictures, not even placeholders. Mascot art comes from the owner's artist friend. Leave a labelled empty space. Small line icons in the interface are fine.
+2. **Never create images.** No generated or drawn pictures, not even placeholders. Mascot art comes from the owner's artist friend. Leave a labelled empty space. Small line icons in the interface are fine. Plain line diagrams drawn in code as part of the interface are fine too (the owner agreed on 2 December 2026, for the stats figure); never mascots or art.
 3. **The owner makes the decisions.** If a choice is not already recorded, ask. If you cannot ask, choose, and record the choice as an ADR in `docs/adr/` with status "Proposed" and the options you turned down.
 4. **The user sets every target and goal.** The app gives the verdict (on course, possible, realistic) and may suggest a default target worked out from the user's own final goal. It never invents a goal.
 5. **GPA and CGPA are different numbers.** Monash Malaysia's CGPA uses its own scale. Never mix them or label one as the other. See [docs/02-design/grade-rules.md](docs/02-design/grade-rules.md).
@@ -43,6 +43,9 @@ These are not suggestions. The owner stated each one.
 |---|---|---|
 | A grade rule, GPA, CGPA, WAM, a verdict | `core/src/lib/` and `core/include/tracker/` only | `core/build/tracker_tests`, `core/tests/blackbox.py` |
 | A budget, food or health rule | `backend/src/domain.js` (pure functions) | `backend/test/domain.test.js` |
+| The training plan and technique guides | `backend/src/training.js` (data) | `backend/test/domain.test.js` |
+| The improver: stats, tests, ratings | `backend/src/improver/` (statsData, testContent, stats); it reads the tracker only through `lifeFor` in `api.js` ([ADR-0010](docs/adr/0010-tracker-and-improver.md)) | `backend/test/domain.test.js` |
+| The stats figure and the mind tests on screen | `web/js/improver/` (figure.js, runner.js) | Checked in a browser |
 | What is stored | a new entry at the end of `MIGRATIONS` in `backend/src/db.js`, then `backend/src/store.js` | `backend/test/api.test.js` |
 | An API address | `backend/src/api.js`, and list it in `docs/02-design/backend-schema.md` | `backend/test/api.test.js` |
 | What a screen says or shows | a presenter in `web/js/viewmodels/` (`present.js`, or `lifeTree.js` and `spendingMap.js` for the two layouts) | `web/test/*.test.js` |

@@ -38,7 +38,13 @@ Two things tie the areas together:
 4. **The app may suggest a default target**, worked out from the user's own final goal.
 5. **GPA and CGPA are different numbers** and are never mixed.
 6. **Grades can be hidden** with one press.
-7. **No generated images.** All art comes from the artist.
+7. **No generated images.** All art comes from the artist. Plain diagrams drawn in code for the interface are allowed (the owner agreed on 2 December 2026 for the stats figure); mascots and other art are not.
+
+## The tracker and the improver
+
+On 2 December 2026 the owner said the app should become bigger and better, and asked whether to split it into two projects: a **tracker** (everything above) and an **improver**. The improver gives the owner stats from 1 to 99 for the body and the mind, with a test for each and a stat check every 14 days. Every stat also reads the tracker: grades, food, training, study, sleep and spending. It shows how the owner is doing and what to aim for; it still never sets the owner's goals.
+
+Whether it stays one project or becomes two is open: see [ADR-0010](../adr/0010-tracker-and-improver.md).
 
 ## Why build it
 
@@ -71,7 +77,6 @@ The owner's view is that writing code with AI is easy, and that planning and bei
 | iOS | The owner uses Android. |
 | Timetable, deadlines, reminders | Listed as candidates in the capability map. Not decided. |
 | Calorie data from a food database | Foods are typed in once and remembered. **(assumed)** |
-| Advice on what to eat or how to train | The app tracks and judges against the user's own targets. It does not coach. **(assumed)** |
 
 ## Open questions for the owner
 
