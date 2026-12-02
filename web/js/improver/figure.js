@@ -1,5 +1,5 @@
 // The status window's figure: a see-through 3D body with the body stats on it. Switching to Mind moves the camera
-// up and round to the right side of the head, where a brain sits under a glass dome with the mind stats around it.
+// straight up to the head, where a brain sits under a glass dome with the mind stats around it.
 // Drawn in code with plain WebGL (no packages): the body is rounded shapes blended into one, shaped like a fit
 // adult with no hair and a very simple face, and the shader colours it like the background, with only a soft gradient at its edges and lines cut in.
 // Each stat sits at the side, joined to its place on the body by a line and a dot.
@@ -9,10 +9,9 @@ import { esc } from '../format.js';
 const ANCHORS = {
   STR: [0.22, 1.22, 0.04], STA: [-0.07, 1.31, 0.1], AGI: [-0.28, 0.9, 0.04], VIT: [0.1, 0.68, 0.07],
   COR: [0, 1.07, 0.09], FLX: [-0.1, 0.3, 0.05],
-  // The mind stats sit on the brain, seen from its right side: planning at the front, the senses at the back.
-  // They are spread over the whole brain so the dots and labels stay apart.
-  DIS: [0.039, 1.68, 0.045], WIL: [0.051, 1.635, 0.05], FOC: [0.067, 1.665, 0.005], SKL: [0.044, 1.69, -0.03],
-  KNW: [0.062, 1.625, 0.01], CRE: [0.051, 1.665, -0.06], ANA: [0.059, 1.628, -0.04], WEL: [0.04, 1.595, -0.055]
+  // Seen from the front: four on each half of the brain, spread apart.
+  DIS: [-0.03, 1.68, 0.045], WIL: [-0.055, 1.66, 0.048], FOC: [-0.02, 1.645, 0.056], KNW: [-0.05, 1.622, 0.039],
+  SKL: [0.03, 1.68, 0.045], CRE: [0.055, 1.66, 0.048], ANA: [0.02, 1.645, 0.056], WEL: [0.05, 1.622, 0.039]
 };
 
 const pin = (s) => `<span class="fig-pin ${s.measured ? '' : 'unrated'}" data-id="${esc(s.id)}" data-area="${esc(s.area)}" title="${esc(s.name)}">
@@ -44,15 +43,14 @@ export function placeLabels(points, width, height, gap = 48) {
 
 const FOV = 30 * Math.PI / 180, FOCAL = 1 / Math.tan(FOV / 2);
 const BODY_VIEW = { y: 0.9, dist: 3.75, pitch: 0.05 };
-const MIND_VIEW = { y: 1.625, dist: 0.65, pitch: 0.06, yaw: Math.PI / 2 };
+const MIND_VIEW = { y: 1.625, dist: 0.65, pitch: 0.06 };
 // The body is drawn at a third of the head's zoom, so the canvas grows taller than the screen in the body view.
 const BODY_SCALE = 1 / 3;
 const MOVE_MS = 1800;
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-// t goes from 0 (whole body) to 1 (the head). The camera keeps turning the way it started, to the right,
-// and ends at the side of the head. The target height moves a little ahead of the zoom, so the head stays in view.
+// t goes from 0 (whole body) to 1 (the head). The camera faces the front the whole time and never turns. The target height moves a little ahead of the zoom, so the head stays in view.
 // On a narrow screen the camera stands further back, so the body and the labels round the head still fit.
 export function cameraAt(t, seconds, still = false, aspect = 1) {
   const up = 1 - (1 - t) ** 2;
@@ -60,7 +58,7 @@ export function cameraAt(t, seconds, still = false, aspect = 1) {
   const far = Math.max(BODY_VIEW.dist, 1.49 / aspect), near = Math.max(MIND_VIEW.dist, 0.45 / aspect);
   const dist = Math.exp(mix(Math.log(far), Math.log(near), t));
   const pitch = mix(BODY_VIEW.pitch, MIND_VIEW.pitch, t);
-  const yaw = (still ? 0 : mix(0.3, 0.2, t) * Math.sin(seconds * 0.3)) + MIND_VIEW.yaw * t;
+  const yaw = 0;   // the model never turns: the camera only moves up to the head and back
   const eye = [Math.sin(yaw) * Math.cos(pitch) * dist, y + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist];
   const fwd = norm([-eye[0], y - eye[1], -eye[2]]);
   const right = norm(cross(fwd, [0, 1, 0]));
@@ -97,18 +95,30 @@ float body(vec3 p) {
   vec3 hp = p + vec3(0.0, 0.02, 0.0), hq = vec3(abs(hp.x), hp.y, hp.z);
   float h = ell(hp, vec3(0.0, 1.655, -0.015), vec3(0.074, 0.088, 0.094));
   h = smin(h, ell(hp, vec3(0.0, 1.595, 0.025), vec3(0.06, 0.065, 0.06)), 0.04);
-  h = smin(h, ell(hp, vec3(0.0, 1.53, 0.045), vec3(0.03, 0.025, 0.03)), 0.035);
-  // The face, as simple as possible: closed eyes as a fine line, a small straight nose, and ears. No brows, no lips.
+  h = smin(h, ell(hp, vec3(0.0, 1.548, 0.05), vec3(0.028, 0.022, 0.025)), 0.02);           // mouth area, no lips
+  h = smin(h, cap(hq, vec3(0.055, 1.585, -0.015), vec3(0.028, 1.508, 0.045), 0.015), 0.035); // soft jaw
+  h = smin(h, ell(hp, vec3(0.0, 1.515, 0.066), vec3(0.019, 0.015, 0.014)), 0.02);           // chin
+  // The face, kept simple: closed eyes as a fine line, a straight nose that stands out, and ears. No brows, no lips.
   h = smax(h, -ell(hq, vec3(0.026, 1.615, 0.0835), vec3(0.012, 0.0007, 0.004)), 0.001);
-  h = smin(h, ell(hp, vec3(0.0, 1.6, 0.083), vec3(0.007, 0.022, 0.01)), 0.012);
+  h = smin(h, cap(hp, vec3(0.0, 1.625, 0.083), vec3(0.0, 1.582, 0.101), 0.0055), 0.014);    // a slim bridge
+  h = smin(h, ell(hp, vec3(0.0, 1.576, 0.1), vec3(0.012, 0.007, 0.009)), 0.01);              // the tip
+  h = smin(h, ell(hq, vec3(0.011, 1.575, 0.091), vec3(0.007, 0.006, 0.006)), 0.008);         // nostril wings
   h = smin(h, ell(hq, vec3(0.074, 1.62, -0.012), vec3(0.009, 0.022, 0.014)), 0.008);
   // A short, slender neck, blended softly into the head.
   float d = smin(h, cap(p, vec3(0.0, 1.4, -0.005), vec3(0.0, 1.54, -0.02), 0.046), 0.025);
   d = smin(d, cap(q, vec3(0.02, 1.47, -0.025), vec3(0.15, 1.43, -0.02), 0.035), 0.05);        // trapezius
   // The torso: rib cage, chest, a narrower waist, hips and glutes.
   d = smin(d, ell(p, vec3(0.0, 1.3, -0.005), vec3(0.16, 0.17, 0.1)), 0.05);
-  d = smin(d, ell(q, vec3(0.075, 1.34, 0.062), vec3(0.085, 0.05, 0.028)), 0.06);              // chest, broad and flat
+  d = smin(d, ell(q, vec3(0.065, 1.345, 0.068), vec3(0.075, 0.045, 0.024)), 0.02);             // chest muscles, defined
+  d = smax(d, -ell(p, vec3(0.0, 1.33, 0.094), vec3(0.004, 0.06, 0.01)), 0.005);                // the groove between them
+  d = smin(d, cap(q, vec3(0.015, 1.44, 0.06), vec3(0.15, 1.45, 0.02), 0.008), 0.015);          // collarbones
   d = smin(d, ell(p, vec3(0.0, 1.1, 0.01), vec3(0.13, 0.15, 0.085)), 0.07);
+  // Abs: three pairs, a line down the middle, and the navel.
+  d = smin(d, ell(q, vec3(0.03, 1.175, 0.085), vec3(0.026, 0.03, 0.012)), 0.012);
+  d = smin(d, ell(q, vec3(0.03, 1.105, 0.088), vec3(0.027, 0.031, 0.012)), 0.012);
+  d = smin(d, ell(q, vec3(0.029, 1.035, 0.087), vec3(0.026, 0.032, 0.012)), 0.012);
+  d = smax(d, -ell(p, vec3(0.0, 1.1, 0.1), vec3(0.0035, 0.115, 0.008)), 0.004);
+  d = smax(d, -(length(p - vec3(0.0, 0.985, 0.094)) - 0.006), 0.004);
   d = smin(d, ell(p, vec3(0.0, 0.93, 0.0), vec3(0.133, 0.1, 0.092)), 0.06);
   d = smin(d, ell(q, vec3(0.06, 0.9, -0.05), vec3(0.065, 0.075, 0.055)), 0.04);               // glutes
   // The arms: shoulder, upper arm with the biceps, forearm, hand.
@@ -121,6 +131,7 @@ float body(vec3 p) {
   // The legs: thigh, knee, calf, foot.
   d = smin(d, cap(q, vec3(0.08, 0.9, 0.0), vec3(0.1, 0.5, 0.0), 0.066), 0.05);
   d = smin(d, ell(q, vec3(0.1, 0.68, 0.03), vec3(0.07, 0.15, 0.065)), 0.04);
+  d = smin(d, ell(q, vec3(0.1, 0.5, 0.045), vec3(0.025, 0.03, 0.015)), 0.02);                 // kneecaps
   d = smin(d, cap(q, vec3(0.1, 0.48, 0.0), vec3(0.1, 0.1, -0.01), 0.042), 0.03);
   d = smin(d, ell(q, vec3(0.1, 0.36, -0.025), vec3(0.05, 0.1, 0.05)), 0.03);
   d = smin(d, cap(q, vec3(0.1, 0.045, -0.02), vec3(0.11, 0.03, 0.11), 0.032), 0.02);
@@ -130,7 +141,8 @@ float body(vec3 p) {
 // Two halves with soft folds, and the small part at the back.
 float brain(vec3 p) {
   vec3 q = p - vec3(0.0, 1.65, -0.005);
-  float d = ell(vec3(abs(q.x), q.y, q.z), vec3(0.035, 0.0, 0.0), vec3(0.034, 0.045, 0.068));
+  float d = ell(vec3(abs(q.x), q.y, q.z), vec3(0.031, 0.0, 0.0), vec3(0.038, 0.046, 0.068));
+  d = smax(d, -ell(q, vec3(0.0, 0.01, 0.0), vec3(0.0025, 0.05, 0.08)), 0.004);
   d = smin(d, ell(q, vec3(0.0, -0.045, -0.045), vec3(0.042, 0.022, 0.028)), 0.01);
   return d + 0.0032 * sin(p.x * 170.0) * sin(p.y * 150.0 + p.z * 90.0) * sin(p.z * 160.0);
 }
@@ -194,7 +206,8 @@ void main() {
   if (hitBody > 0.0) {
     vec3 p = ro + rd * hitBody; vec3 n = normalOf(p, 0);
     float f = 1.0 - abs(dot(n, rd));
-    float shade = 0.012 + 0.035 * max(dot(n, light), 0.0) + uGlow * 0.6 * f * f * f;
+    float headZone = smoothstep(1.47, 1.53, p.y);
+    float shade = 0.012 + 0.035 * max(dot(n, light), 0.0) + uGlow * mix(0.6, 0.22, headZone) * f * f * f;
     // The cut lines: the groove itself, and a thin light edge on one side so it reads as pressed in.
     float pix = hitBody * 2.0 / (uFocal * uSize.y) / max(abs(dot(n, rd)), 0.35);
     float groove = gridAt(p, n, pix);
@@ -225,7 +238,7 @@ void main() {
     float t = hitBody + 0.004;
     for (int i = 0; i < 40; i++) {
       float d = -body(ro + rd * t);
-      if (d < 0.0004) { vec3 bn = normalOf(ro + rd * t, 0); float bf = 1.0 - abs(dot(bn, rd)); keep *= 1.0 - uGlow * 0.18 * bf * bf * bf * mix(1.0, smoothstep(1.36, 1.47, (ro + rd * t).y), uMind); break; }
+      if (d < 0.0004) { vec3 bn = normalOf(ro + rd * t, 0); float bf = 1.0 - abs(dot(bn, rd)); keep *= 1.0 - uGlow * 0.18 * bf * bf * bf * (1.0 - 0.85 * smoothstep(1.47, 1.53, (ro + rd * t).y)) * mix(1.0, smoothstep(1.36, 1.47, (ro + rd * t).y), uMind); break; }
       t += max(d, 0.002);
     }
   }
