@@ -139,6 +139,7 @@ export const CHECKS = [
   { id: 'recovery', area: 'physical', name: 'Recovery: easy stairs or light boxing', technique: 'boxing', optional: true, notOn: ['light'] },
   { id: 'log', area: 'mental', name: 'Wrote down my failure reps', technique: 'tracking' },
   { id: 'breathe', area: 'mental', name: '2 minutes of box breathing', technique: 'box-breathing' },
+  { id: 'meditate', area: 'mental', name: '10 minutes of meditation', technique: 'meditation' },
   { id: 'sleep', area: 'mental', name: 'Slept 7 to 9 hours', technique: 'sleep-routine' },
   { id: 'task', area: 'mental', name: 'Did my most important task', technique: null },
   { id: 'study', area: 'mental', name: 'Studied as planned', technique: null },
@@ -501,6 +502,18 @@ export const TECHNIQUES = [
     cues: ['Let the belly rise, not the shoulders.', 'If 4 seconds is too long, use 3.'],
     mistakes: ['Forcing big, tense breaths.'], safety: 'If you feel dizzy, breathe normally.',
     links: [video('Box breathing timer 4-4-4-4', 'https://www.youtube.com/watch?v=EiLMb26MpjU')]
+  },
+  {
+    id: 'meditation', area: 'mental', group: 'Calm and focus', name: 'Meditation', needs: [],
+    works: 'Clears your mind, quiets distractions and brings back a calm, settled state. Ten minutes a day is enough to start.',
+    steps: ['Sit somewhere quiet, back straight but not stiff. Set a timer for 10 minutes.',
+      'Close your eyes, or rest them on one spot on the floor.', 'Let your breath be normal. Feel it where it is clearest: the nose, the chest or the belly.',
+      'When a thought pulls you away, notice it, name it ("planning", "worrying"), and come back to the breath.',
+      'When the timer ends, sit for a few more breaths before you get up.'],
+    cues: ['Drifting off and coming back is the practice, not a failure.', 'Same time each day makes it a habit: after waking up works well.'],
+    mistakes: ['Trying to empty your mind completely.', 'Judging a session as good or bad.'],
+    safety: 'If meditation brings up strong or upsetting feelings, stop, open your eyes and breathe normally. Talking to someone helps.',
+    links: []
   },
   {
     id: 'urge-surfing', area: 'mental', group: 'Calm and focus', name: 'Urge surfing', needs: [],

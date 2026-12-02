@@ -58,7 +58,7 @@ function signalDays(life, ticksOn, hasTicks) {
   const tick = (id) => (hasTicks ? (d) => (ticksOn(d)[id] ?? 0) > 0 : null);
   return {
     'tick:main': tick('main'), 'tick:abs': tick('abs'), 'tick:flex': tick('flex'), 'tick:recovery': tick('recovery'),
-    'tick:task': tick('task'), 'tick:study': tick('study'), 'tick:urge': tick('urge'), 'tick:breathe': tick('breathe'), 'tick:sleep': tick('sleep'),
+    'tick:task': tick('task'), 'tick:study': tick('study'), 'tick:urge': tick('urge'), 'tick:breathe': tick('breathe'), 'tick:sleep': tick('sleep'), 'tick:meditate': tick('meditate'),
     protein: protein > 0 && food.days.length ? (d) => (foodBy.get(d)?.protein ?? 0) >= protein : null,
     diet: kcal > 0 && food.days.length ? (d) => foodBy.has(d) && Math.abs(foodBy.get(d).kcal - kcal) <= kcal * 0.1 : null,
     foodLog: food.days.length ? (d) => foodBy.has(d) : null,

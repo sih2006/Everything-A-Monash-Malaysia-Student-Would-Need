@@ -564,7 +564,7 @@ test('plan day: the week, the day number and the session come from the start day
   assert.equal(planDay('2026-12-07', '2027-01-04').state, 'after');                       // Day 29: the four weeks are over
   assert.deepEqual([planDay(null, '2026-12-13').state, planDay(null, '2026-12-13').session], ['not set', 'light']);
   // Sunday is light: no ab circuit and no recovery session on the list.
-  assert.deepEqual(checklistFor('2026-12-13', '2026-12-07').map((c) => c.id), ['main', 'pushups', 'flex', 'fuel', 'log', 'breathe', 'sleep', 'task', 'study', 'urge']);
+  assert.deepEqual(checklistFor('2026-12-13', '2026-12-07').map((c) => c.id), ['main', 'pushups', 'flex', 'fuel', 'log', 'breathe', 'meditate', 'sleep', 'task', 'study', 'urge']);
 });
 
 test('fitness status: the check list, the streak, the stats and the level', () => {
@@ -580,7 +580,7 @@ test('fitness status: the check list, the streak, the stats and the level', () =
   const push = s.checklist.find((x) => x.id === 'pushups');
   assert.deepEqual([push.count, push.target, push.done, push.name], [3, 3, true, '3 push-up sets of 10 to 12 (with rows)']);   // 5 ticks, 3 asked for
   assert.equal(s.checklist[0].name, 'Legs session');
-  assert.deepEqual(s.required, { done: 2, of: 11 });            // abs and push-ups; recovery is optional
+  assert.deepEqual(s.required, { done: 2, of: 12 });            // abs and push-ups; recovery is optional
   // Stats are ratings from 1 to 99, set at the stat check on Day 1 (Monday 7th). Tests up to 2 days after it count:
   // push-ups 23 is STR 28 (the line runs 15 reps at 20, 25 at 30), and the old record of 35 would be 36.
   const stat = (id) => s.stats.find((x) => x.id === id);

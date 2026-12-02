@@ -78,7 +78,7 @@ export const TESTS = [
 export const SIGNALS = {
   'tick:main': 'Main session done', 'tick:abs': 'Ab circuit done', 'tick:flex': 'Flexibility routine done',
   'tick:recovery': 'Recovery session done', 'tick:task': 'Most important task done', 'tick:study': 'Studied as planned',
-  'tick:urge': 'Said no to an urge', 'tick:breathe': 'Box breathing done', 'tick:sleep': 'Slept 7 to 9 hours (ticked)',
+  'tick:urge': 'Said no to an urge', 'tick:breathe': 'Box breathing done', 'tick:meditate': 'Meditated', 'tick:sleep': 'Slept 7 to 9 hours (ticked)',
   protein: 'Protein target met (Food)', diet: 'Calories within 10% of target (Food)', foodLog: 'Food logged (Food)',
   sleep: 'Slept 7 to 10 hours (Health)', water: 'Water target met (Health)', steps: 'Step target met (Health)',
   workout: 'Workout logged (Health)', noImpulse: 'No could-cut spending (Budget)', wam: 'WAM (Grades)', learned: 'Technique guides learned'
@@ -93,12 +93,12 @@ export const STATS = [
   { id: 'FLX', area: 'body', name: 'Flexibility', signals: ['tick:flex'], why: 'Range of movement. It comes from doing it often, not from doing it hard.' },
   { id: 'DIS', area: 'mind', name: 'Discipline', signals: ['tick:main', 'tick:task', 'tick:study', 'diet', 'foodLog'], why: 'Doing what you planned, when you planned it: training, study, food.' },
   { id: 'WIL', area: 'mind', name: 'Willpower', signals: ['tick:urge', 'noImpulse', 'diet'], why: 'Saying no to the urge in front of you: spending, food, the phone.' },
-  { id: 'FOC', area: 'mind', name: 'Focus', signals: ['tick:breathe', 'tick:sleep', 'sleep'], why: 'Keeping your attention where you put it. Sleep and calm feed it.' },
+  { id: 'FOC', area: 'mind', name: 'Focus', signals: ['tick:meditate', 'tick:breathe', 'tick:sleep', 'sleep'], why: 'Keeping your attention where you put it. Sleep, meditation and calm feed it.' },
   { id: 'KNW', area: 'mind', name: 'Knowledge', signals: ['wam', 'tick:study'], why: 'What you know: studies, books, words. Grades are only one part.' },
   { id: 'ANA', area: 'mind', name: 'Analysis', signals: [], why: 'Thinking a problem through instead of taking the first answer. Chess counts.' },
   { id: 'CRE', area: 'mind', name: 'Creativity', signals: [], why: 'Finding many ideas, and making things and finishing them.' },
   { id: 'SKL', area: 'mind', name: 'Skills', signals: ['learned'], why: 'Techniques you know well enough to do and to explain.' },
-  { id: 'WEL', area: 'mind', name: 'Wellbeing', signals: ['sleep', 'tick:breathe'], why: 'How you are really doing. It has no target and no push: it is here to notice.' }
+  { id: 'WEL', area: 'mind', name: 'Wellbeing', signals: ['sleep', 'tick:breathe', 'tick:meditate'], why: 'How you are really doing. It has no target and no push: it is here to notice.' }
 ];
 
 // Habits: days in the year before the check. Every day for a year is 99.
