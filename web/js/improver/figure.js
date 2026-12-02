@@ -11,8 +11,8 @@ const ANCHORS = {
   COR: [0, 1.07, 0.09], FLX: [-0.1, 0.3, 0.05],
   // The mind stats sit on the brain, seen from its right side: planning at the front, the senses at the back.
   // They are spread over the whole brain so the dots and labels stay apart.
-  DIS: [0.039, 1.7, 0.045], WIL: [0.051, 1.655, 0.05], FOC: [0.067, 1.685, 0.005], SKL: [0.044, 1.71, -0.03],
-  KNW: [0.062, 1.645, 0.01], CRE: [0.051, 1.685, -0.06], ANA: [0.059, 1.648, -0.04], WEL: [0.04, 1.615, -0.055]
+  DIS: [0.039, 1.68, 0.045], WIL: [0.051, 1.635, 0.05], FOC: [0.067, 1.665, 0.005], SKL: [0.044, 1.69, -0.03],
+  KNW: [0.062, 1.625, 0.01], CRE: [0.051, 1.665, -0.06], ANA: [0.059, 1.628, -0.04], WEL: [0.04, 1.595, -0.055]
 };
 
 const pin = (s) => `<span class="fig-pin ${s.measured ? '' : 'unrated'}" data-id="${esc(s.id)}" data-area="${esc(s.area)}" title="${esc(s.name)}">
@@ -44,7 +44,7 @@ export function placeLabels(points, width, height, gap = 48) {
 
 const FOV = 30 * Math.PI / 180, FOCAL = 1 / Math.tan(FOV / 2);
 const BODY_VIEW = { y: 0.9, dist: 3.75, pitch: 0.05 };
-const MIND_VIEW = { y: 1.645, dist: 0.65, pitch: 0.06, yaw: Math.PI / 2 };
+const MIND_VIEW = { y: 1.625, dist: 0.65, pitch: 0.06, yaw: Math.PI / 2 };
 // The body is drawn at a third of the head's zoom, so the canvas grows taller than the screen in the body view.
 const BODY_SCALE = 1 / 3;
 const MOVE_MS = 1800;
@@ -92,27 +92,18 @@ float ell(vec3 p, vec3 c, vec3 r) { vec3 q = p - c; float k0 = length(q / r); fl
 
 float body(vec3 p) {
   vec3 q = vec3(abs(p.x), p.y, p.z);
-  // The head, like a smooth mannequin: a tall bald skull, a soft face that narrows to the chin, and every part
-  // blended gently so nothing looks blocky.
-  float h = ell(p, vec3(0.0, 1.655, -0.015), vec3(0.074, 0.088, 0.094));
-  h = smin(h, ell(p, vec3(0.0, 1.6, 0.025), vec3(0.062, 0.058, 0.06)), 0.035);
-  h = smin(h, ell(p, vec3(0.0, 1.555, 0.03), vec3(0.05, 0.045, 0.05)), 0.03);
-  h = smin(h, cap(q, vec3(0.055, 1.6, -0.01), vec3(0.035, 1.53, 0.03), 0.02), 0.03);      // soft jaw
-  h = smin(h, ell(p, vec3(0.0, 1.522, 0.052), vec3(0.02, 0.016, 0.018)), 0.025);           // chin
-  h = smin(h, ell(q, vec3(0.042, 1.61, 0.06), vec3(0.025, 0.015, 0.02)), 0.02);            // cheekbones
-  // The face, kept very simple: soft brows, closed almond eyes, a slim nose, full lips, ears.
-  h = smin(h, ell(q, vec3(0.026, 1.637, 0.076), vec3(0.026, 0.008, 0.01)), 0.015);
-  h = smax(h, -ell(q, vec3(0.026, 1.618, 0.089), vec3(0.015, 0.006, 0.009)), 0.006);
-  h = smin(h, ell(q, vec3(0.026, 1.617, 0.08), vec3(0.013, 0.0045, 0.0055)), 0.004);       // the closed lid
-  h = smin(h, cap(p, vec3(0.0, 1.633, 0.083), vec3(0.0, 1.598, 0.1), 0.0065), 0.01);       // nose bridge
-  h = smin(h, ell(p, vec3(0.0, 1.594, 0.099), vec3(0.009, 0.007, 0.008)), 0.006);          // nose tip
-  h = smin(h, ell(q, vec3(0.009, 1.591, 0.09), vec3(0.006, 0.005, 0.006)), 0.006);         // nostrils
-  h = smin(h, ell(p, vec3(0.0, 1.567, 0.089), vec3(0.017, 0.0055, 0.006)), 0.008);         // upper lip
-  h = smin(h, ell(p, vec3(0.0, 1.556, 0.087), vec3(0.015, 0.006, 0.0065)), 0.008);         // lower lip
-  h = smax(h, -ell(p, vec3(0.0, 1.5615, 0.096), vec3(0.015, 0.001, 0.008)), 0.002);
-  h = smin(h, ell(q, vec3(0.074, 1.62, -0.012), vec3(0.009, 0.022, 0.014)), 0.008);        // ears
-  // A slender neck, blended softly into the jaw.
-  float d = smin(h, cap(p, vec3(0.0, 1.4, -0.005), vec3(0.0, 1.56, -0.02), 0.046), 0.025);
+  // The head, like a smooth mannequin: a bald skull and a smooth face that narrows to a soft chin.
+  // It sits 2 cm lower than the shapes were drawn (hp), which keeps the neck short.
+  vec3 hp = p + vec3(0.0, 0.02, 0.0), hq = vec3(abs(hp.x), hp.y, hp.z);
+  float h = ell(hp, vec3(0.0, 1.655, -0.015), vec3(0.074, 0.088, 0.094));
+  h = smin(h, ell(hp, vec3(0.0, 1.595, 0.025), vec3(0.06, 0.065, 0.06)), 0.04);
+  h = smin(h, ell(hp, vec3(0.0, 1.53, 0.045), vec3(0.03, 0.025, 0.03)), 0.035);
+  // The face, as simple as possible: closed eyes as a fine line, a small straight nose, and ears. No brows, no lips.
+  h = smax(h, -ell(hq, vec3(0.026, 1.615, 0.0835), vec3(0.012, 0.0007, 0.004)), 0.001);
+  h = smin(h, ell(hp, vec3(0.0, 1.6, 0.083), vec3(0.007, 0.022, 0.01)), 0.012);
+  h = smin(h, ell(hq, vec3(0.074, 1.62, -0.012), vec3(0.009, 0.022, 0.014)), 0.008);
+  // A short, slender neck, blended softly into the head.
+  float d = smin(h, cap(p, vec3(0.0, 1.4, -0.005), vec3(0.0, 1.54, -0.02), 0.046), 0.025);
   d = smin(d, cap(q, vec3(0.02, 1.47, -0.025), vec3(0.15, 1.43, -0.02), 0.035), 0.05);        // trapezius
   // The torso: rib cage, chest, a narrower waist, hips and glutes.
   d = smin(d, ell(p, vec3(0.0, 1.3, -0.005), vec3(0.16, 0.17, 0.1)), 0.05);
@@ -138,13 +129,13 @@ float body(vec3 p) {
 
 // Two halves with soft folds, and the small part at the back.
 float brain(vec3 p) {
-  vec3 q = p - vec3(0.0, 1.67, -0.005);
+  vec3 q = p - vec3(0.0, 1.65, -0.005);
   float d = ell(vec3(abs(q.x), q.y, q.z), vec3(0.035, 0.0, 0.0), vec3(0.034, 0.045, 0.068));
   d = smin(d, ell(q, vec3(0.0, -0.045, -0.045), vec3(0.042, 0.022, 0.028)), 0.01);
   return d + 0.0032 * sin(p.x * 170.0) * sin(p.y * 150.0 + p.z * 90.0) * sin(p.z * 160.0);
 }
 
-float dome(vec3 p) { return abs(length(p - vec3(0.0, 1.645, 0.0)) - 0.16) - 0.001; }
+float dome(vec3 p) { return abs(length(p - vec3(0.0, 1.625, 0.0)) - 0.16) - 0.001; }
 
 // A grid of lines cut into the skin, the same in all three directions, so it wraps round every shape.
 // pix is the size of one screen pixel at that distance, so the lines stay sharp near and far.
@@ -178,11 +169,11 @@ void main() {
 
   // The glass dome over the head, only in the mind view.
   if (uMind > 0.01) {
-    float t = enter(ro, rd, vec3(0.0, 1.645, 0.0), 0.165);
+    float t = enter(ro, rd, vec3(0.0, 1.625, 0.0), 0.165);
     if (t >= 0.0) {
       for (int i = 0; i < 24; i++) {
         float d = dome(ro + rd * t);
-        if (d < 0.0005) { vec3 n = normalize(ro + rd * t - vec3(0.0, 1.645, 0.0)); float f = 1.0 - abs(dot(n, rd));
+        if (d < 0.0005) { vec3 n = normalize(ro + rd * t - vec3(0.0, 1.625, 0.0)); float f = 1.0 - abs(dot(n, rd));
           keep *= 1.0 - uMind * 0.28 * f * f * f * f; break; }
         t += d;
       }
@@ -211,13 +202,15 @@ void main() {
     // The pulse: a soft band that rises from the feet to the head every few seconds.
     float wave = exp(-pow((p.y - (mod(uTime * 0.55, 2.6) - 0.3)) / 0.09, 2.0));
     // The head has no lines, like a smooth mannequin, and the light is a little stronger, so the face reads clearly.
-    float onHead = smoothstep(1.49, 1.55, p.y);
+    float onHead = smoothstep(1.47, 1.53, p.y);
     shade += (groove * 0.14 + edge * 0.07) * mix(1.0, 0.0, onHead) * (0.75 + 0.25 * uGlow) * (1.0 + 2.2 * wave) + wave * 0.04;
     shade += onHead * 0.09 * max(dot(n, light), 0.0);
-    keep *= 1.0 - clamp(shade, 0.0, 0.9) * mix(0.7, 1.0, smoothstep(0.0, 1.8, p.y));
+    // Body and mind are kept apart: in the mind view everything below the neck fades away.
+    float alone = mix(1.0, smoothstep(1.36, 1.47, p.y), uMind);
+    keep *= 1.0 - clamp(shade, 0.0, 0.9) * mix(0.7, 1.0, smoothstep(0.0, 1.8, p.y)) * alone;
 
     // The brain, inside the head. It only shows in the mind view, so the face stays clean in the body view.
-    float tb = enter(ro, rd, vec3(0.0, 1.66, -0.01), 0.1);
+    float tb = enter(ro, rd, vec3(0.0, 1.64, -0.01), 0.1);
     if (tb >= 0.0 && uMind > 0.01) {
       for (int i = 0; i < 60; i++) {
         float d = brain(ro + rd * tb);
@@ -232,7 +225,7 @@ void main() {
     float t = hitBody + 0.004;
     for (int i = 0; i < 40; i++) {
       float d = -body(ro + rd * t);
-      if (d < 0.0004) { vec3 bn = normalOf(ro + rd * t, 0); float bf = 1.0 - abs(dot(bn, rd)); keep *= 1.0 - uGlow * 0.18 * bf * bf * bf; break; }
+      if (d < 0.0004) { vec3 bn = normalOf(ro + rd * t, 0); float bf = 1.0 - abs(dot(bn, rd)); keep *= 1.0 - uGlow * 0.18 * bf * bf * bf * mix(1.0, smoothstep(1.36, 1.47, (ro + rd * t).y), uMind); break; }
       t += max(d, 0.002);
     }
   }
