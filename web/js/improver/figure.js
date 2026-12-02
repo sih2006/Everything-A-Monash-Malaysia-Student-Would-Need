@@ -1,77 +1,260 @@
-// The status window's figure: a see-through body with the body stats on it, and a head with a glass dome,
-// a brain and a face for the mind stats. Plain lines drawn in code, no art: the artist can replace it later.
-// Switching to Mind zooms the body into its head (CSS in health.css); nothing is redrawn for that.
+// The status window's figure: a see-through 3D body with the body stats on it. Switching to Mind moves the camera
+// up to the head, where a brain sits under a glass dome with the mind stats around it.
+// Drawn in code with plain WebGL (no packages): the body is a few rounded shapes blended into one, and the
+// shader colours it like the background, with only a soft gradient at its edges. No art and no face.
 import { esc } from '../format.js';
 
-// A limb is a thick round line. Drawn twice, wide in the line colour and then a little narrower in the fill,
-// every shape merges into one outline.
-const limb = (x1, y1, x2, y2, w) => ({ kind: 'line', x1, y1, x2, y2, w });
-const BODY = [
-  { kind: 'circle', cx: 100, cy: 40, r: 24 },
-  limb(100, 60, 100, 82, 18),
-  { kind: 'path', d: 'M64 86 Q100 77 136 86 L131 160 Q128 180 125 202 L75 202 Q72 180 69 160 Z' },
-  limb(67, 93, 53, 160, 20), limb(133, 93, 147, 160, 20),
-  limb(53, 160, 46, 222, 15), limb(147, 160, 154, 222, 15),
-  { kind: 'circle', cx: 45, cy: 232, r: 9 }, { kind: 'circle', cx: 155, cy: 232, r: 9 },
-  limb(87, 204, 83, 300, 30), limb(113, 204, 117, 300, 30),
-  limb(83, 300, 81, 384, 21), limb(117, 300, 119, 384, 21),
-  limb(80, 392, 68, 397, 12), limb(120, 392, 132, 397, 12)
-];
-// Faint lines inside, so the body reads as see-through: chest, the middle line, the abs, the knees.
-const BODY_INSIDE = ['M76 112 Q88 123 100 114 Q112 123 124 112', 'M100 118 L100 196', 'M86 140 L114 140', 'M86 160 L114 160',
-  'M88 180 L112 180', 'M77 298 Q83 304 89 298', 'M111 298 Q117 304 123 298', 'M90 54 Q100 60 110 54'];
-
-const shape = (s, cls, grow) => (s.kind === 'line'
-  ? `<line class="${cls}" x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}" stroke-width="${s.w + grow}" stroke-linecap="round"/>`
-  : s.kind === 'circle' ? `<circle class="${cls}" cx="${s.cx}" cy="${s.cy}" r="${s.r}" stroke-width="${grow}"/>`
-    : `<path class="${cls}" d="${s.d}" stroke-width="${grow}" stroke-linejoin="round"/>`);
-
-function bodySvg() {
-  return `<svg class="fig-svg" viewBox="0 0 200 410" aria-hidden="true" focusable="false">
-    <g class="fig-outline">${BODY.map((s) => shape(s, 'o', 4)).join('')}</g>
-    <g class="fig-fill">${BODY.map((s) => shape(s, 'f', 0)).join('')}</g>
-    <g class="fig-inside">${BODY_INSIDE.map((d) => `<path d="${d}"/>`).join('')}</g>
-  </svg>`;
-}
-
-// The head, from the front: a glass dome over the top, the brain under it, and a simple face.
-function headSvg() {
-  const gyri = ['M84 66 Q92 58 100 66 Q108 74 114 64', 'M76 86 Q86 80 94 88 Q102 96 110 86', 'M82 104 Q92 98 100 106 Q108 112 114 104',
-    'M126 64 Q134 56 142 66 Q150 74 156 66', 'M128 86 Q138 80 146 88 Q154 96 164 86', 'M126 104 Q136 98 144 106 Q152 112 158 104'];
-  return `<svg class="fig-svg" viewBox="0 0 240 260" aria-hidden="true" focusable="false">
-    <ellipse class="fig-dome" cx="120" cy="120" rx="96" ry="104"/>
-    <path class="fig-dome-rim" d="M24 128 Q120 150 216 128"/>
-    <g class="fig-outline"><ellipse class="o" cx="120" cy="130" rx="70" ry="92" stroke-width="4"/>
-      <path class="o" d="M50 132 Q40 140 46 156 Q50 166 56 164" stroke-width="4"/><path class="o" d="M190 132 Q200 140 194 156 Q190 166 184 164" stroke-width="4"/></g>
-    <g class="fig-brain">
-      <path d="M118 46 C96 42 72 54 68 78 C60 90 64 110 78 118 C88 124 104 122 118 118 Z"/>
-      <path d="M122 46 C144 42 168 54 172 78 C180 90 176 110 162 118 C152 124 136 122 122 118 Z"/>
-      ${gyri.map((d) => `<path class="gyrus" d="${d}"/>`).join('')}
-    </g>
-    <g class="fig-face">
-      <path d="M86 150 Q96 144 106 150"/><path d="M134 150 Q144 144 154 150"/>
-      <ellipse cx="96" cy="160" rx="8" ry="4"/><ellipse cx="144" cy="160" rx="8" ry="4"/>
-      <path d="M120 162 L114 186 L124 188"/><path d="M102 202 Q120 212 138 202"/>
-    </g>
-  </svg>`;
-}
-
-// Where each stat sits, as a share of the drawing's width and height.
-const PINS = {
-  STR: [74, 33], STA: [43, 27], AGI: [27, 22], VIT: [61, 62], COR: [50, 38], FLX: [38, 73],
-  SKL: [50, 8], DIS: [24, 19], WIL: [76, 19], FOC: [50, 30], KNW: [13, 40], CRE: [87, 40], ANA: [33, 51], WEL: [67, 51]
+// Where each stat sits on the model, in metres (x right, y up, z towards the viewer).
+const ANCHORS = {
+  STR: [0.22, 1.22, 0.04], STA: [-0.07, 1.31, 0.1], AGI: [-0.28, 0.9, 0.04], VIT: [0.1, 0.68, 0.07],
+  COR: [0, 1.07, 0.09], FLX: [-0.1, 0.3, 0.05],
+  SKL: [0, 1.79, 0], DIS: [-0.09, 1.75, 0], WIL: [0.09, 1.75, 0], FOC: [0, 1.69, 0.09],
+  KNW: [-0.13, 1.66, 0], CRE: [0.13, 1.66, 0], ANA: [-0.07, 1.58, 0.06], WEL: [0.07, 1.58, 0.06]
 };
 
-const pin = (s) => {
-  const [x, y] = PINS[s.id] ?? [50, 50];
-  return `<span class="fig-pin ${s.measured ? '' : 'unrated'}" style="left:${x}%;top:${y}%" title="${esc(s.name)}">
-    <b>${esc(s.id)}</b><span>${s.rating ?? '?'}</span></span>`;
-};
+const pin = (s) => `<span class="fig-pin ${s.measured ? '' : 'unrated'}" data-id="${esc(s.id)}" data-area="${esc(s.area)}" title="${esc(s.name)}">
+  <b>${esc(s.id)}</b><span>${s.rating ?? '?'}</span></span>`;
 
 export function figureView(stats) {
-  const body = stats.filter((s) => s.area === 'body'), mind = stats.filter((s) => s.area === 'mind');
-  return `<div class="fig" role="img" aria-label="Body and mind stats, shown on a figure. The same stats are listed below.">
-    <div class="fig-scene scene-body">${bodySvg()}${body.map(pin).join('')}</div>
-    <div class="fig-scene scene-mind"><div class="head-box">${headSvg()}${mind.map(pin).join('')}</div></div>
+  return `<div class="fig" role="img" aria-label="A 3D figure with the body stats on the body and the mind stats around the brain. The same stats are listed below.">
+    <canvas class="fig-canvas" aria-hidden="true"></canvas>${stats.map(pin).join('')}
   </div>`;
+}
+
+// ---------- The camera ----------
+
+const FOV = 30 * Math.PI / 180, FOCAL = 1 / Math.tan(FOV / 2);
+const BODY_VIEW = { y: 0.9, dist: 3.75, pitch: 0.05 };
+const MIND_VIEW = { y: 1.66, dist: 0.98, pitch: 0.2 };
+const MOVE_MS = 1800;
+const mix = (a, b, t) => a + (b - a) * t;
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+// t goes from 0 (whole body) to 1 (the head). The target height moves a little ahead of the zoom,
+// so the head stays in view the whole way up.
+export function cameraAt(t, seconds, still = false) {
+  const up = 1 - (1 - t) ** 2;
+  const y = mix(BODY_VIEW.y, MIND_VIEW.y, up);
+  const dist = Math.exp(mix(Math.log(BODY_VIEW.dist), Math.log(MIND_VIEW.dist), t));
+  const pitch = mix(BODY_VIEW.pitch, MIND_VIEW.pitch, t);
+  const yaw = (still ? 0 : mix(0.3, 0.22, t) * Math.sin(seconds * 0.3)) + 0.7 * Math.sin(Math.PI * t);
+  const eye = [Math.sin(yaw) * Math.cos(pitch) * dist, y + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist];
+  const fwd = norm([-eye[0], y - eye[1], -eye[2]]);
+  const right = norm(cross(fwd, [0, 1, 0]));
+  return { eye, fwd, right, up: cross(right, fwd) };
+}
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
+
+// A point on the model to a place on the canvas, as a share of its width and height.
+export function project(cam, p, aspect) {
+  const d = [p[0] - cam.eye[0], p[1] - cam.eye[1], p[2] - cam.eye[2]];
+  const z = dot(d, cam.fwd);
+  const x = dot(d, cam.right) * FOCAL / z / aspect, y = dot(d, cam.up) * FOCAL / z;
+  return [(x + 1) / 2, (1 - y) / 2];
+}
+
+// ---------- The shader ----------
+
+const VERTEX = 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }';
+const FRAGMENT = `
+precision highp float;
+uniform vec2 uSize; uniform vec3 uEye, uFwd, uRight, uUp, uInk; uniform float uFocal, uMind, uGlow;
+
+float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+float cap(vec3 p, vec3 a, vec3 b, float r) { vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - r; }
+float ell(vec3 p, vec3 c, vec3 r) { vec3 q = p - c; float k0 = length(q / r); float k1 = length(q / (r * r)); return k0 * (k0 - 1.0) / k1; }
+
+float body(vec3 p) {
+  vec3 q = vec3(abs(p.x), p.y, p.z);
+  float d = ell(p, vec3(0.0, 1.62, 0.005), vec3(0.082, 0.105, 0.095));
+  d = smin(d, cap(p, vec3(0.0, 1.44, 0.0), vec3(0.0, 1.54, -0.005), 0.045), 0.03);
+  d = smin(d, ell(p, vec3(0.0, 1.3, 0.0), vec3(0.165, 0.15, 0.095)), 0.06);
+  d = smin(d, ell(p, vec3(0.0, 1.1, 0.0), vec3(0.13, 0.16, 0.085)), 0.07);
+  d = smin(d, ell(p, vec3(0.0, 0.93, 0.0), vec3(0.15, 0.1, 0.095)), 0.06);
+  d = smin(d, cap(q, vec3(0.06, 1.4, 0.0), vec3(0.175, 1.39, 0.0), 0.055), 0.04);
+  d = smin(d, cap(q, vec3(0.19, 1.37, 0.0), vec3(0.235, 1.1, 0.0), 0.043), 0.03);
+  d = smin(d, cap(q, vec3(0.235, 1.1, 0.0), vec3(0.27, 0.86, 0.03), 0.034), 0.02);
+  d = smin(d, ell(q, vec3(0.275, 0.8, 0.03), vec3(0.025, 0.05, 0.035)), 0.02);
+  d = smin(d, cap(q, vec3(0.09, 0.92, 0.0), vec3(0.1, 0.5, 0.0), 0.068), 0.05);
+  d = smin(d, cap(q, vec3(0.1, 0.5, 0.0), vec3(0.1, 0.09, -0.01), 0.048), 0.03);
+  d = smin(d, cap(q, vec3(0.1, 0.04, -0.02), vec3(0.11, 0.03, 0.1), 0.033), 0.02);
+  return d;
+}
+
+// Two halves with soft folds, and the small part at the back.
+float brain(vec3 p) {
+  vec3 q = p - vec3(0.0, 1.67, -0.005);
+  float d = ell(vec3(abs(q.x), q.y, q.z), vec3(0.035, 0.0, 0.0), vec3(0.034, 0.045, 0.068));
+  d = smin(d, ell(q, vec3(0.0, -0.045, -0.045), vec3(0.042, 0.022, 0.028)), 0.01);
+  return d + 0.0032 * sin(p.x * 170.0) * sin(p.y * 150.0 + p.z * 90.0) * sin(p.z * 160.0);
+}
+
+float dome(vec3 p) { return abs(length(p - vec3(0.0, 1.645, 0.0)) - 0.16) - 0.001; }
+
+vec3 normalOf(vec3 p, int which) {
+  vec2 e = vec2(0.0008, -0.0008);
+  if (which == 0) return normalize(e.xyy * body(p + e.xyy) + e.yyx * body(p + e.yyx) + e.yxy * body(p + e.yxy) + e.xxx * body(p + e.xxx));
+  return normalize(e.xyy * brain(p + e.xyy) + e.yyx * brain(p + e.yyx) + e.yxy * brain(p + e.yxy) + e.xxx * brain(p + e.xxx));
+}
+
+// Where a ray enters a sphere, or -1.
+float enter(vec3 ro, vec3 rd, vec3 c, float r) {
+  vec3 oc = ro - c; float b = dot(oc, rd); float h = b * b - dot(oc, oc) + r * r;
+  return h < 0.0 ? -1.0 : max(-b - sqrt(h), 0.0);
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy / uSize) * 2.0 - 1.0;
+  uv.x *= uSize.x / uSize.y;
+  vec3 rd = normalize(uFwd * uFocal + uv.x * uRight + uv.y * uUp);
+  vec3 ro = uEye;
+  vec3 light = normalize(vec3(-0.4, 0.6, 0.7));
+  float keep = 1.0;   // how much of the background still shows
+
+  // The glass dome over the head, only in the mind view.
+  if (uMind > 0.01) {
+    float t = enter(ro, rd, vec3(0.0, 1.645, 0.0), 0.165);
+    if (t >= 0.0) {
+      for (int i = 0; i < 24; i++) {
+        float d = dome(ro + rd * t);
+        if (d < 0.0005) { vec3 n = normalize(ro + rd * t - vec3(0.0, 1.645, 0.0)); float f = 1.0 - abs(dot(n, rd));
+          keep *= 1.0 - uMind * 0.28 * f * f * f * f; break; }
+        t += d;
+      }
+    }
+  }
+
+  // The body: its front surface, then where the ray leaves it again, both see-through.
+  float t0 = enter(ro, rd, vec3(0.0, 0.9, 0.0), 1.0);
+  float hitBody = -1.0;
+  if (t0 >= 0.0) {
+    float t = t0;
+    for (int i = 0; i < 90; i++) {
+      float d = body(ro + rd * t);
+      if (d < 0.0004) { hitBody = t; break; }
+      t += d; if (t > t0 + 2.2) break;
+    }
+  }
+  if (hitBody > 0.0) {
+    vec3 p = ro + rd * hitBody; vec3 n = normalOf(p, 0);
+    float f = 1.0 - abs(dot(n, rd));
+    float shade = 0.012 + 0.035 * max(dot(n, light), 0.0) + uGlow * 0.6 * f * f * f;
+    keep *= 1.0 - shade * mix(0.7, 1.0, smoothstep(0.0, 1.8, p.y));
+
+    // The brain, inside the head.
+    float tb = enter(ro, rd, vec3(0.0, 1.66, -0.01), 0.1);
+    if (tb >= 0.0) {
+      for (int i = 0; i < 60; i++) {
+        float d = brain(ro + rd * tb);
+        if (d < 0.0004) { vec3 bp = ro + rd * tb; vec3 bn = normalOf(bp, 1); float bf = 1.0 - abs(dot(bn, rd));
+          float b = 0.08 + 0.14 * max(dot(bn, light), 0.0) + 0.4 * pow(bf, 1.5);
+          keep *= 1.0 - b * mix(0.45, 1.0, uMind); break; }
+        tb += d * 0.7; if (tb > 3.0 + hitBody) break;
+      }
+    }
+
+    // The back of the body, seen through the front.
+    float t = hitBody + 0.004;
+    for (int i = 0; i < 40; i++) {
+      float d = -body(ro + rd * t);
+      if (d < 0.0004) { vec3 bn = normalOf(ro + rd * t, 0); float bf = 1.0 - abs(dot(bn, rd)); keep *= 1.0 - uGlow * 0.18 * bf * bf * bf; break; }
+      t += max(d, 0.002);
+    }
+  }
+  float a = 1.0 - keep;
+  gl_FragColor = vec4(uInk * a, a);
+}`;
+
+// ---------- Running it ----------
+
+let active = null;
+
+// Called after every redraw. Starts the figure on a new canvas and stops the one that was replaced.
+export function mountFigure(root) {
+  const canvas = root.querySelector('.fig-canvas');
+  if (active && active.canvas === canvas) return;
+  active?.stop();
+  active = canvas ? start(canvas) : null;
+}
+
+function start(canvas) {
+  const fig = canvas.parentElement, box = canvas.closest('.status-window');
+  const gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false });
+  const program = gl && build(gl);
+  if (!program) { fig.classList.add('fig-off'); return { canvas, stop() {} }; }
+
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const where = gl.getAttribLocation(program, 'a');
+  gl.enableVertexAttribArray(where);
+  gl.vertexAttribPointer(where, 2, gl.FLOAT, false, 0, 0);
+  const u = Object.fromEntries(['uSize', 'uEye', 'uFwd', 'uRight', 'uUp', 'uInk', 'uFocal', 'uMind', 'uGlow'].map((n) => [n, gl.getUniformLocation(program, n)]));
+
+  const pins = [...fig.querySelectorAll('.fig-pin')];
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const isMind = () => box?.classList.contains('mind') ?? false;
+  let t = isMind() ? 1 : 0, from = t, goal = t, began = 0, frame = 0, ink = [1, 1, 1], seen = true, raf = 0;
+  const watch = new IntersectionObserver(([e]) => { seen = e.isIntersecting; });
+  watch.observe(fig);
+
+  const draw = (now) => {
+    raf = requestAnimationFrame(draw);
+    if (!canvas.isConnected) { stop(); return; }
+    const want = isMind() ? 1 : 0;
+    if (want !== goal) { from = t; goal = want; began = now; }
+    const length = still.matches ? 0 : MOVE_MS * Math.abs(goal - from);
+    t = length ? mix(from, goal, ease(Math.min((now - began) / length, 1))) : goal;
+    if (!seen || document.hidden) return;
+
+    if (frame++ % 30 === 0) ink = (getComputedStyle(box ?? fig).color.match(/[\d.]+/g) ?? [255, 255, 255]).slice(0, 3).map((v) => v / 255);
+    const ratio = Math.min(devicePixelRatio || 1, 1.5);
+    const w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const seconds = now / 1000, aspect = w / h;
+    const cam = cameraAt(t, seconds, still.matches);
+
+    gl.viewport(0, 0, w, h);
+    gl.uniform2f(u.uSize, w, h);
+    gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uFwd, cam.fwd); gl.uniform3fv(u.uRight, cam.right); gl.uniform3fv(u.uUp, cam.up);
+    gl.uniform3fv(u.uInk, ink);
+    gl.uniform1f(u.uFocal, FOCAL);
+    gl.uniform1f(u.uMind, Math.max(0, (t - 0.5) * 2));
+    gl.uniform1f(u.uGlow, still.matches ? 0.9 : 0.85 + 0.15 * Math.sin(seconds * 1.9));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // The labels follow the model. Body labels fade early on the way up, mind labels near the end.
+    for (const el of pins) {
+      const [x, y] = project(cam, ANCHORS[el.dataset.id] ?? [0, 1, 0], aspect);
+      const show = el.dataset.area === 'mind' ? Math.min(Math.max((t - 0.75) / 0.25, 0), 1) : Math.min(Math.max(1 - t / 0.3, 0), 1);
+      el.style.left = `${(x * 100).toFixed(2)}%`;
+      el.style.top = `${(y * 100).toFixed(2)}%`;
+      el.style.opacity = show.toFixed(2);
+      el.style.visibility = show > 0 ? 'visible' : 'hidden';
+    }
+  };
+  const stop = () => {
+    cancelAnimationFrame(raf);
+    watch.disconnect();
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  };
+  raf = requestAnimationFrame(draw);
+  return { canvas, stop };
+}
+
+function build(gl) {
+  const part = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : (console.warn(gl.getShaderInfoLog(s)), null);
+  };
+  const v = part(gl.VERTEX_SHADER, VERTEX), f = part(gl.FRAGMENT_SHADER, FRAGMENT);
+  if (!v || !f) return null;
+  const p = gl.createProgram();
+  gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+  gl.useProgram(p);
+  return p;
 }

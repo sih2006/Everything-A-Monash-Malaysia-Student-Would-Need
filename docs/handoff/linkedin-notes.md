@@ -15,6 +15,7 @@ The plan was never fixed. It changed again and again, based on what I wanted fro
   2. A rating from 0 to 10, based on how close I am to the plan, with a stat check every two weeks.
   3. A scale from 1 to 99 instead, where 1 is about one knee push-up and 99 is the strongest person in the world. Each stat says what someone at that level should be able to do, set a little high on purpose as motivation.
   4. 14 stats split into body and mind. Flexibility got its own stat, and discipline, willpower, focus, knowledge, analysis, creativity, skills and wellbeing became mind stats.
+- **The figure was redone in 3D.** The first version was a flat outline that zoomed into a drawn head with a face. I did not like it, so it became a real 3D model drawn with plain WebGL: see-through, the same colour as the background, and the camera glides up from the body to the brain. No face.
 - **The stats became connected to everything.** A stat is not one number from one test. It also reads the rest of the app: grades, food targets, sleep, steps, study, spending I could have cut.
 - **Mind stats got real tests.** Short quizzes and small games, designed so the "obvious" answer is not always the right one.
 - **A tracker or an improver?** At some point I asked myself if I was drifting from the original goal. The app was turning from a tracker into something that helps me improve. I decided that is fine, since it is my app. The open question now is whether to split it into two projects (a tracker, and an improver built on top of it). For now it is one repo with a clear boundary, so a split later is a small move. This is written up as ADR-0010.
@@ -26,7 +27,7 @@ The plan was never fixed. It changed again and again, based on what I wanted fro
 - Designing a 1 to 99 rating scale, and why the targets are set a little high.
 - Making quiz questions where the obvious answer is wrong (bat and ball, now-or-later money choices).
 - Tracker vs improver: when a side project grows past its first idea, and the decision record I wrote about it.
-- An outline figure drawn in code that turns and zooms from the body into the head.
+- A see-through 3D body drawn with plain WebGL and no libraries, where the camera glides from the body up to the brain.
 
 ## Facts to check before posting
 

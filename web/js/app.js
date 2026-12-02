@@ -16,6 +16,7 @@ import { createMapCamera, mapView, placeStops, stopDetail } from './views/mapVie
 import { budgetView, foodView, gradesView, homeView } from './views/screens.js';
 import { healthView } from './views/healthView.js';
 import { runTest } from './improver/runner.js';
+import { mountFigure } from './improver/figure.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -81,6 +82,7 @@ function draw(state, info = {}) {
   view.innerHTML = demo + shownIn + shown +
     (state.overview.empty ? '' : `<p class="foot">${state.overview.demo ? 'Example data, kept in memory only.' : 'Kept on this computer only.'}</p>`);
   for (const key of open) view.querySelector(`details[data-key="${CSS.escape(key)}"]`)?.setAttribute('open', '');
+  mountFigure(view);
 
   if (state.tab === 'map' && state.mapKind === 'life') {
     if (state.life) {
