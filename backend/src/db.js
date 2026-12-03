@@ -166,6 +166,10 @@ const MIGRATIONS = [
     value   REAL NOT NULL
   );
   CREATE INDEX fitness_tests_by_day ON fitness_tests(done_on);
+  `,
+  // Step 8: finished units graded pass or fail only. They earn credit points but never count in GPA, CGPA or WAM.
+  `
+  ALTER TABLE results ADD COLUMN pass_fail INTEGER NOT NULL DEFAULT 0;
   `
 ];
 

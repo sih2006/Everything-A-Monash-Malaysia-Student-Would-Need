@@ -394,6 +394,24 @@ TEST(goal_wam) {
     CHECK(plan.default_grade == D);
 }
 
+TEST(a_failed_attempt_earns_no_credit_points_but_still_counts) {
+    // The eight units plus a failed first-year unit (45, N). It counts in the averages, but
+    // only the 48 passed points move towards the 144, so 96 points are still to come.
+    Totals totals = eight_finished_units();
+    totals.add("ENG1005", 6, 45, N);
+    CHECK_NEAR(totals.credits, 54, 1e-9);
+    CHECK_NEAR(totals.earned, 48, 1e-9);
+    Goal goal{true, "wam", 75, 144};
+    GoalPlan plan = plan_goal(goal, totals);
+    CHECK_NEAR(plan.credits_done, 48, 1e-9);
+    CHECK_NEAR(plan.credits_left, 96, 1e-9);
+    // Marks 1737 + 45 x 3 = 1872, weight 27. Need = (75 x (27 + 96) - 1872) / 96 = 76.5938
+    CHECK_NEAR(plan.need, 76.59375, 1e-6);
+    // GPA points 138 + 0.3 x 6 = 139.8 over 54 points. Need = (3 x 150 - 139.8) / 96 = 3.23125
+    Goal gpa{true, "gpa", 3.0, 144};
+    CHECK_NEAR(plan_goal(gpa, totals).need, 3.23125, 1e-9);
+}
+
 TEST(goal_out_of_reach) {
     Goal goal{true, "cgpa", 4.0, 144};
     GoalPlan plan = plan_goal(goal, eight_finished_units());

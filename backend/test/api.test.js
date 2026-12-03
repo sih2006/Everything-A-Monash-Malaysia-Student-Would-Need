@@ -161,11 +161,24 @@ describe('academics', () => {
     assert.equal((await app.call('POST', '/api/results', { code: 'X1', mark: 50, grade: 'A+' })).status, 400);
   });
 
+  test('a finished pass or fail unit earns credit points but changes no average', async () => {
+    const before = (await app.call('GET', '/api/academics')).body.finished;
+    const { body } = await app.call('POST', '/api/results', { code: 'FIT2107', mark: 100, term: 'S2 2026', passFail: true });
+    assert.deepEqual({ ...body.finished, earned: before.earned }, before);   // GPA, CGPA, WAM and units stay the same
+    assert.equal(body.finished.earned, before.earned + 6);
+    const unit = body.terms.find((t) => t.term === 'S2 2026').units[0];
+    assert.equal(unit.passFail, true);
+    assert.equal((await app.call('POST', '/api/results', { code: 'X1', mark: 50, passFail: 'yes' })).status, 400);
+    await app.call('DELETE', `/api/results/${unit.id}`, {});
+  });
+
   test('a final goal gives the average needed and a default target', async () => {
     const { status, body } = await app.call('PUT', '/api/academics/settings', { goal: { measure: 'CGPA', value: 3, totalCredits: 48 } });
     assert.equal(status, 200);
-    // Points so far: (3.67 + 1.7) x 6 = 32.22. Needed: (144 - 32.22) / 36 = 3.105, so the default target is D.
-    assert.ok(Math.abs(body.goal.need - 3.105) < 0.001);
+    // Points so far: (3.67 + 1.7) x 6 = 32.22. The NP earns no credit points, so 42 of 48 are left.
+    // Needed: (3 x (12 + 42) - 32.22) / 42 = 3.090, so the default target is D.
+    assert.ok(Math.abs(body.goal.need - 3.090) < 0.001);
+    assert.equal(body.goal.creditsDone, 6);
     assert.equal(body.goal.defaultTarget.grade, 'D');
     assert.equal(body.settings.goal.measure, 'cgpa');
     assert.equal((await app.call('PUT', '/api/academics/settings', { goal: { measure: 'cgpa', value: 5, totalCredits: 48 } })).status, 400);

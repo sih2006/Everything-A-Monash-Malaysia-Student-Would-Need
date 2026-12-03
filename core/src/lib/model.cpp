@@ -149,7 +149,7 @@ Status Tracker::set_hurdle(const std::string& code, const std::string& id, doubl
 }
 
 Status Tracker::add_result(const std::string& code, const std::string& name, double credit, double mark,
-                           const std::string& grade_text, const std::string& term) {
+                           const std::string& grade_text, const std::string& term, bool pass_fail) {
     Status bad = check_text(code, "The unit code");
     if (!bad.empty()) return bad;
     if (has_break(name) || has_break(term)) return "The name and semester cannot contain a tab or a line break.";
@@ -161,6 +161,7 @@ Status Tracker::add_result(const std::string& code, const std::string& name, dou
     r.term = term;
     r.credit = credit;
     r.mark = mark;
+    r.pass_fail = pass_fail;
     if (!grade_text.empty() && grade_text != "-") {
         if (!parse_grade(grade_text, r.grade)) return "The grade must be one of HD, D, C, P, NP, N, NH or WN.";
         r.has_grade = true;

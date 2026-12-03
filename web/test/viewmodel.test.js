@@ -182,7 +182,8 @@ test('the studies map lists each task as done or still to do, with the mark need
   assert.deepEqual(now.tasks[0].todo, ['Final exam · need 68.8%']);
   assert.equal(now.tasks[0].chip.text, 'On course');
   assert.equal(map.stops.at(-1).big, '3.50');
-  assert.equal(map.stops.filter((s) => s.kind === 'ahead').length, 8);      // capped, so the map stays usable
+  // One 6-point unit now is a short term, so later semesters are full 24-point ones: (132 - 6) / 24 rounds up to 6.
+  assert.equal(map.stops.filter((s) => s.kind === 'ahead').length, 6);
   const hidden = presentMap('studies', overview({ academics: report([unit('FIT2004')], { goal }) }), true);
   assert.ok(!JSON.stringify(hidden).includes('68.8'));
 });

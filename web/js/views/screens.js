@@ -286,6 +286,7 @@ export function gradesView(state) {
           ${field('Final mark', 'mark', 'required inputmode="decimal"')}
           ${select('Grade', 'grade', [['', 'Work it out from the mark'], ['NP', 'NP (near pass)'], ['NH', 'NH (hurdle fail)'], ['WN', 'WN (withdrawn fail)']])}
           ${field('Semester', 'term', 'maxlength="40" placeholder="S1 2026"')}
+          <div class="field tick"><label><input type="checkbox" name="passFail"> Pass or fail only (earns credit points, does not count in GPA, CGPA or WAM)</label></div>
           <button class="btn primary" type="submit">Add</button>
         </form>`)}
     </section>`;

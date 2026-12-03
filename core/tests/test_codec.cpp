@@ -178,6 +178,30 @@ TEST(a_pass_or_fail_unit_is_saved_and_never_counted) {
     CHECK(contains(json, "heading for a fail. It does not change your GPA, CGPA or WAM."));
 }
 
+TEST(a_finished_pass_or_fail_unit_earns_credit_points_only) {
+    Tracker t;
+    const std::string text =
+        "goal\twam\t70\t144\n"
+        "result\tFIT2004\tAlgorithms\t6\t80\t-\tS2 2026\n"
+        "result\tFIT2107\tSoftware quality\t6\t100\tP\tS2 2026\tpassfail\n";
+    LoadReport load = load_text(text, t);
+    CHECK(load.errors.empty());
+    CHECK(t.results()[1].pass_fail);
+    CHECK(contains(save_text(t), "\tS2 2026\tpassfail\n"));
+    Tracker again;
+    CHECK(load_text(save_text(t), again).errors.empty());
+    CHECK(again.results()[1].pass_fail);
+
+    // Only FIT2004 counts in the averages, but both earn their 6 credit points.
+    std::string json = engine_report(t, load);
+    CHECK(contains(json, "\"finished\":{\"units\":1,\"credits\":6,\"gpa\":4,\"cgpa\":4,\"wam\":80,\"earned\":12}"));
+    CHECK(contains(json, "\"creditsDone\":12"));
+    CHECK(contains(json, "\"passFail\":true"));
+
+    Tracker bad;
+    CHECK(!load_text("result\tFIT2107\tQ\t6\t100\t-\tS2 2026\tpass\n", bad).errors.empty());
+}
+
 TEST(what_if_marks_give_the_totals_for_the_semester) {
     Tracker t;
     // FIT2004: 50% done at 80. FIT2099: nothing marked. FIT2107 is pass or fail only.
@@ -197,7 +221,7 @@ TEST(what_if_marks_give_the_totals_for_the_semester) {
     LoadReport asked = load_text(units + "whatif\tFIT2004\t60\nwhatif\tFIT2099\t85\nwhatif\tFIT2107\t10\n", t2);
     std::string json = engine_report(t2, asked);
     // GPA (3 + 4) / 2 = 3.5. CGPA (3.67 + 4) / 2 = 3.835. WAM (70 + 85) / 2 = 77.5 (both second year).
-    CHECK(contains(json, "\"predicted\":{\"units\":2,\"credits\":12,\"gpa\":3.5,\"cgpa\":3.835,\"wam\":77.5}"));
+    CHECK(contains(json, "\"predicted\":{\"units\":2,\"credits\":12,\"gpa\":3.5,\"cgpa\":3.835,\"wam\":77.5,\"earned\":12}"));
 }
 
 TEST(a_unit_line_with_a_wrong_6th_field_is_refused) {

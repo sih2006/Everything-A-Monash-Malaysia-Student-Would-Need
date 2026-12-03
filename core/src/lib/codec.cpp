@@ -108,9 +108,11 @@ std::string apply_line(const ds::DynArray<std::string>& f, Tracker& t, LoadRepor
         return "";
     }
     if (kind == "result") {
-        if (f.size() != 7) return "a result line needs 6 fields";
+        // A 7th field "passfail" marks a finished unit graded pass or fail only. Older files have 6 fields.
+        if (f.size() != 7 && f.size() != 8) return "a result line needs 6 fields, or 7 for a pass or fail unit";
+        if (f.size() == 8 && f[7] != "passfail") return "the 7th field of a result line can only be passfail";
         if (!number_at(f, 3, a, problem) || !number_at(f, 4, b, problem)) return problem;
-        return t.add_result(f[1], f[2], a, b, f[5], f[6]);
+        return t.add_result(f[1], f[2], a, b, f[5], f[6], f.size() == 8);
     }
     if (kind == "whatif") {
         if (f.size() != 3) return "a whatif line needs 2 fields";
@@ -168,7 +170,8 @@ std::string save_text(const Tracker& t) {
     }
     for (const Result& r : t.results()) {
         out += "result\t" + r.code + "\t" + r.name + "\t" + number_text(r.credit) + "\t" + number_text(r.mark) + "\t" +
-               (r.has_grade ? std::string(grade_name(r.grade)) : std::string("-")) + "\t" + r.term + "\n";
+               (r.has_grade ? std::string(grade_name(r.grade)) : std::string("-")) + "\t" + r.term +
+               (r.pass_fail ? "\tpassfail" : "") + "\n";
     }
     return out;
 }

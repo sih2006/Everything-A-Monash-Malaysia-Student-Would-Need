@@ -89,6 +89,7 @@ Also fixed: a backup now keeps the budget and food advice, the kitchen and rates
 | Equipment | Tick boxes like the kitchen; exercises that need missing equipment are marked | API and view-model tests |
 | The improver ([ADR-0010](../adr/0010-tracker-and-improver.md), Accepted) | Moved on 2 December 2026 to its own project, [Monash-Student-Improver](https://github.com/sih2006/Monash-Student-Improver). The tracker keeps one read-only address for it, `GET /api/improver/life`, and links to it from Health. Meditation added to the daily check list and the Mental guides | API test of the address; both apps checked running together in Chrome |
 | Map | The Health path shows the plan's progress and opens each tab | Rendered, not checked in a browser |
+| Grades: credit points earned | A failed attempt still counts in GPA, CGPA and WAM but earns no credit points, so the final goal counts what is left from passed units only. A finished unit can be marked pass or fail only: it earns its credit points and changes no average. The grades map counts later semesters as 24 points even when this term is a one-unit summer term | Core white-box and black-box, API and view-model tests |
 
 Backups keep the ticks, tests and plan settings. The owner's history and body notes are not in the code; the start day, equipment, old bests and first numbers are only in the local database.
 

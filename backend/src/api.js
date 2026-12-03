@@ -162,6 +162,13 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
     return changeAcademics(() => store.deleteAssessment(id));
   });
 
+  // A finished unit graded pass or fail only: it earns credit points but never counts in GPA, CGPA or WAM.
+  function passFailFlag(value) {
+    if (value === undefined) return false;
+    if (typeof value !== 'boolean') throw new HttpError(400, 'invalid', 'Pass or fail must be true or false.', 'passFail');
+    return value;
+  }
+
   route('POST', '/api/results', ({ body }) => {
     const grade = check.text(body.grade, 'grade', { max: 2, required: false }).toUpperCase();
     if (grade && !GRADES.includes(grade)) throw new HttpError(400, 'invalid', 'The grade must be one of HD, D, C, P, NP, N, NH or WN.', 'grade');
@@ -171,7 +178,8 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
       credit: check.number(body.credit ?? 6, 'credit', { min: 0.5, max: 48 }),
       mark: check.number(body.mark, 'mark', { min: 0, max: 100 }),
       grade: grade || null,
-      term: check.text(body.term, 'term', { max: 40, required: false })
+      term: check.text(body.term, 'term', { max: 40, required: false }),
+      passFail: passFailFlag(body.passFail)
     };
     return changeAcademics(() => store.insertResult(result));
   });
@@ -1040,7 +1048,8 @@ export function createApp({ db, store, engine, gemini, rates = null, webDir, tod
         credit: check.number(r.credit, 'credit', { min: 0.5, max: 48 }),
         mark: check.number(r.mark, 'mark', { min: 0, max: 100 }),
         grade,
-        term: check.text(r.term, 'term', { max: 40, required: false })
+        term: check.text(r.term, 'term', { max: 40, required: false }),
+        passFail: passFailFlag(r.passFail)
       };
     });
 

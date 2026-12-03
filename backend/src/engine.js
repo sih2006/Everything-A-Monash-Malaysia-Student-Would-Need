@@ -28,7 +28,7 @@ export function buildEngineText(state, questions = []) {
     lines.push(['assess', field(a.unitCode), a.id, field(a.name), a.weight, numberOrDash(a.score), a.max, numberOrDash(a.hurdle)].join('\t'));
   }
   for (const r of state.results) {
-    lines.push(['result', field(r.code), field(r.name), r.credit, r.mark, r.grade || '-', field(r.term)].join('\t'));
+    lines.push(['result', field(r.code), field(r.name), r.credit, r.mark, r.grade || '-', field(r.term), ...(r.passFail ? ['passfail'] : [])].join('\t'));
   }
   for (const q of questions) lines.push(`whatif\t${field(q.code)}\t${q.score}`);
   return lines.join('\n') + '\n';

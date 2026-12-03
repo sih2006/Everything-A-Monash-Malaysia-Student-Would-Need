@@ -54,6 +54,7 @@ struct Result {
     double mark = 0;
     bool has_grade = false;   // true when the grade was typed in (needed for NP, NH and WN)
     Grade grade = N;
+    bool pass_fail = false;   // graded pass or fail only: earns credit points when passed, never counts in GPA, CGPA or WAM
 
     Grade final_grade() const { return has_grade ? grade : grade_for_mark(mark); }
 };
@@ -86,7 +87,7 @@ public:
     Status set_hurdle(const std::string& code, const std::string& id, double min_percent);
 
     Status add_result(const std::string& code, const std::string& name, double credit, double mark,
-                      const std::string& grade_text, const std::string& term);
+                      const std::string& grade_text, const std::string& term, bool pass_fail = false);
     Status remove_result(std::size_t index);
 
     Status set_goal(const std::string& measure, double value, double total_credits);

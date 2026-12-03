@@ -143,6 +143,9 @@ export function presentSpending(entries, category = 'all', showAll = false) {
   };
 }
 
+// A pass or fail unit shows only whether it was passed: its mark counts nowhere.
+const passText = (u) => (['N', 'NH', 'NP', 'WN'].includes(u.grade) ? 'Fail' : 'Pass') + ' (pass or fail only)';
+
 // Finished units across every semester, in one list, in the chosen order.
 // "By semester" keeps the semester groups instead, so it is not handled here.
 export function orderResults(terms, order) {
@@ -203,12 +206,12 @@ export function presentGrades(report, hidden = false, order = 'code', resultOrde
     terms: report.terms.map((t) => ({
       term: t.term || 'No semester',
       summary: `CGPA ${m(f2(t.cgpa))} · GPA ${m(f2(t.gpa))} · WAM ${m(f1(t.wam))}`,
-      units: t.units.map((u) => ({ id: u.id, code: u.code, name: u.name, result: m(`${plain(u.mark)} ${u.grade}`) }))
+      units: t.units.map((u) => ({ id: u.id, code: u.code, name: u.name, result: u.passFail ? passText(u) : m(`${plain(u.mark)} ${u.grade}`) }))
     })),
     // While grades are hidden, ordering by mark or grade would give the marks away, so the list stays by semester.
     resultOrder: hidden ? 'term' : resultOrder,
     flatResults: hidden || resultOrder === 'term' ? null
-      : orderResults(report.terms, resultOrder).map((u) => ({ id: u.id, code: u.code, name: u.name, term: u.term || 'No semester', result: `${plain(u.mark)} ${u.grade}` })),
+      : orderResults(report.terms, resultOrder).map((u) => ({ id: u.id, code: u.code, name: u.name, term: u.term || 'No semester', result: u.passFail ? passText(u) : `${plain(u.mark)} ${u.grade}` })),
     mood: withTarget.length === 0 ? 'waiting' : units.some((u) => u.state === 'failed') ? 'distressed'
       : withTarget.every((u) => u.state === 'on-course') ? 'happy'
       : withTarget.filter((u) => u.state === 'on-course').length >= withTarget.length / 2 ? 'worried' : 'distressed'
@@ -299,7 +302,7 @@ function studiesMap(report, hidden) {
   if (goal && goal.need !== null) {
     // Credit points not yet finished or in progress, shown as later semesters the size of this one.
     const inProgress = report.units.reduce((sum, u) => sum + u.credit, 0);
-    const perSemester = inProgress || 24;
+    const perSemester = inProgress >= 12 ? inProgress : 24;   // a summer term of one unit is not a normal semester
     const later = Math.min(8, Math.ceil(Math.max(0, goal.creditsLeft - inProgress) / perSemester));
     const aim = goal.reachable ? `aim for ${m(goal.measure === 'wam' ? f1(goal.need) : f2(goal.need))}` : 'the goal is out of reach';
     for (let i = 1; i <= later; i++) stops.push({ kind: 'ahead', pin: String(report.terms.length + 1 + i), title: `Later semester ${i}`, note: `About ${plain(perSemester)} credit points · ${aim}` });

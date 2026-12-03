@@ -139,12 +139,15 @@ void Totals::add(const std::string& code, double credit, double mark, Grade grad
     double weight = credit * level_weight(code);
     wam_marks += (grade == WN ? 0 : mark) * weight;   // a withdrawn fail counts as a mark of 0
     wam_weight += weight;
+    if (grade == HD || grade == D || grade == C || grade == P) earned += credit;
 }
 
 GoalPlan plan_goal(const Goal& goal, const Totals& finished) {
     GoalPlan plan;
-    plan.credits_done = finished.credits;
-    plan.credits_left = goal.total_credits - finished.credits;
+    // Only passed units move you towards the course total. A failed attempt still counts in the
+    // averages, so the units still to come are added on top of every unit taken so far.
+    plan.credits_done = finished.earned;
+    plan.credits_left = goal.total_credits - finished.earned;
     if (!goal.set || plan.credits_left <= 0) return plan;
 
     plan.has_need = true;
@@ -163,7 +166,7 @@ GoalPlan plan_goal(const Goal& goal, const Totals& finished) {
 
     const Scheme& scheme = goal.measure == "gpa" ? gpa_scheme() : cgpa_scheme();
     double done_points = goal.measure == "gpa" ? finished.gpa_points : finished.cgpa_points;
-    plan.need = (goal.value * goal.total_credits - done_points) / plan.credits_left;
+    plan.need = (goal.value * (finished.credits + plan.credits_left) - done_points) / plan.credits_left;
     plan.reached = plan.need <= scheme.points[N];   // even a fail in every unit keeps the goal
     plan.reachable = plan.need <= scheme.points[HD] + TINY;
     if (plan.reachable) {

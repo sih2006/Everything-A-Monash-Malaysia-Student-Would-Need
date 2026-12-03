@@ -324,7 +324,7 @@ export function createAppViewModel({ api, storage, onChange = () => {} }) {
     }, 'Mark saved.'),
     saveHurdle: (id, text) => act('academics', () => api.changeAssessment(id, { hurdle: number(text, 'The hurdle', { required: false }) }), 'Hurdle saved.'),
     deleteAssessment: (id) => act('academics', () => api.deleteAssessment(id), 'Assessment removed.'),
-    addResult: (f) => act('academics', () => api.addResult({ code: f.code, name: f.name, term: f.term, grade: f.grade, credit: number(f.credit, 'Credit points', { required: false }) ?? 6, mark: number(f.mark, 'The final mark') }), 'Finished unit added.'),
+    addResult: (f) => act('academics', () => api.addResult({ code: f.code, name: f.name, term: f.term, grade: f.grade, passFail: f.passFail === 'on', credit: number(f.credit, 'Credit points', { required: false }) ?? 6, mark: number(f.mark, 'The final mark') }), 'Finished unit added.'),
     deleteResult: (id) => act('academics', () => api.deleteResult(id), 'Finished unit removed.'),
     saveGoal: (f) => act('academics', () => api.saveAcademicsSettings({ goal: { measure: f.measure, value: number(f.value, 'The goal'), totalCredits: number(f.totalCredits, 'Credit points in your course') } }), 'Goal saved.'),
     // The first and last day of the current semester, for "how much time is left".

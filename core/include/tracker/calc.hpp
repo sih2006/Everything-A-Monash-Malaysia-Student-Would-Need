@@ -67,8 +67,10 @@ struct Totals {
     double cgpa_points = 0;   // sum of (CGPA value x credit points)
     double wam_marks = 0;     // sum of (mark x credit points x year-level weight)
     double wam_weight = 0;    // sum of (credit points x year-level weight)
+    double earned = 0;        // credit points passed, pass or fail units included; a failed attempt earns none
 
     void add(const std::string& code, double credit, double mark, Grade grade);
+    void add_pass_fail(double credit, bool passed) { if (passed) earned += credit; }
     double gpa() const { return credits > 0 ? gpa_points / credits : 0; }
     double cgpa() const { return credits > 0 ? cgpa_points / credits : 0; }
     double wam() const { return wam_weight > 0 ? wam_marks / wam_weight : 0; }
@@ -76,8 +78,8 @@ struct Totals {
 
 // What the final goal asks of the units that are not finished yet.
 struct GoalPlan {
-    double credits_done = 0;
-    double credits_left = 0;
+    double credits_done = 0;     // credit points earned so far
+    double credits_left = 0;     // credit points still to earn
     bool has_need = false;
     double need = 0;             // grade points (gpa, cgpa) or mark (wam) needed on average
     bool reached = false;        // the goal holds even with the lowest results from here on

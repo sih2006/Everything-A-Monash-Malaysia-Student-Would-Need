@@ -230,10 +230,11 @@ def _():
 
 @case("GPA-06/07", "EP", "a final goal gives the average needed and a default unit target")
 def _():
-    # CGPA points so far: (3.67 + 1.7 + 4) x 6 = 56.22. Goal 3.0 over 48 points needs 144.
-    # Need = (144 - 56.22) / 30 = 2.93, so the default target is D (3.67 is the lowest value that reaches it).
+    # CGPA points so far: (3.67 + 1.7 + 4) x 6 = 56.22. The NP earns no credit points, so 12 of 48 are done
+    # and 36 are left. Need = (3.0 x (18 + 36) - 56.22) / 36 = 2.94, so the default target is D (3.67 is the
+    # lowest value that reaches it).
     out = run(RESULTS + ["12", "cgpa", "3", "48", "11", "0"])
-    has(out, "Goal set.", "You need an average of 2.93 across the 30 credit points left.", "Default target for each unit: D (70 or more).")
+    has(out, "Goal set.", "You need an average of 2.94 across the 36 credit points left.", "Default target for each unit: D (70 or more).")
 
 
 @case("GPA-07", "BVA", "a goal above the top of the scale is refused")

@@ -95,6 +95,7 @@ void write_totals(JsonWriter& json, const char* key, const Totals& totals) {
     json.number("gpa", totals.gpa());
     json.number("cgpa", totals.cgpa());
     json.number("wam", totals.wam());
+    json.number("earned", totals.earned);
     json.end_object();
 }
 
@@ -122,8 +123,14 @@ Overview overview_of(const Tracker& t) {
             group_of.put(r.term, o.terms.size() - 1);
             at = group_of.find(r.term);
         }
-        o.terms[*at].totals.add(r.code, r.credit, r.mark, r.final_grade());
         o.terms[*at].result_indexes.push_back(i);
+        if (r.pass_fail) {    // pass or fail units earn credit points but never count in an average
+            bool passed = !r.has_grade || (r.grade != N && r.grade != NH && r.grade != NP && r.grade != WN);
+            o.terms[*at].totals.add_pass_fail(r.credit, passed);
+            o.finished.add_pass_fail(r.credit, passed);
+            continue;
+        }
+        o.terms[*at].totals.add(r.code, r.credit, r.mark, r.final_grade());
         o.finished.add(r.code, r.credit, r.mark, r.final_grade());
     }
 
@@ -265,6 +272,7 @@ std::string engine_report(const Tracker& t, const LoadReport& load) {
             json.number("credit", r.credit);
             json.number("mark", r.mark);
             json.text("grade", grade_name(r.final_grade()));
+            json.boolean("passFail", r.pass_fail);
             json.end_object();
         }
         json.end_array();

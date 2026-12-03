@@ -50,9 +50,9 @@ export function createStore(db) {
     updateAssessment: (id, fields) => update('assessments', 'id', id, fields),
     deleteAssessment: (id) => db.prepare('DELETE FROM assessments WHERE id = ?').run(id).changes,
 
-    listResults: () => db.prepare('SELECT id, code, name, credit, mark, grade, term FROM results ORDER BY id').all(),
-    insertResult: (r) => Number(db.prepare('INSERT INTO results (code, name, credit, mark, grade, term) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(r.code, r.name, r.credit, r.mark, r.grade ?? null, r.term).lastInsertRowid),
+    listResults: () => db.prepare('SELECT id, code, name, credit, mark, grade, term, pass_fail AS passFail FROM results ORDER BY id').all().map((r) => ({ ...r, passFail: r.passFail === 1 })),
+    insertResult: (r) => Number(db.prepare('INSERT INTO results (code, name, credit, mark, grade, term, pass_fail) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(r.code, r.name, r.credit, r.mark, r.grade ?? null, r.term, r.passFail ? 1 : 0).lastInsertRowid),
     deleteResult: (id) => db.prepare('DELETE FROM results WHERE id = ?').run(id).changes,
 
     // ----- budget -----
@@ -159,7 +159,7 @@ export function createStore(db) {
         settings: Object.fromEntries(all('SELECT key, value FROM settings ORDER BY key').map((r) => [r.key, JSON.parse(r.value)])),
         units: this.listUnits(),
         assessments: all('SELECT unit_code AS unitCode, name, weight, score, max, hurdle FROM assessments ORDER BY unit_code, id'),
-        results: all('SELECT code, name, credit, mark, grade, term FROM results ORDER BY id'),
+        results: this.listResults().map(({ id, ...r }) => r),
         categories: this.listCategories(),
         transactions: all('SELECT id, category_id AS categoryId, what, amount, spent_on AS date FROM transactions ORDER BY spent_on, id'),
         foods: all('SELECT name, kcal, protein FROM foods ORDER BY name'),
